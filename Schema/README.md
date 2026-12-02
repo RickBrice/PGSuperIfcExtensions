@@ -9,7 +9,7 @@ strength design values.
 |---|---|
 | `ids.xsd` | The **pristine, official** IDS 1.0.0 schema (`targetNamespace http://standards.buildingsmart.org/IDS`), from <https://github.com/buildingSMART/IDS>. Reference / validation gate only — **not** compiled. |
 | `ids-binding.xsd` | A locally-adapted copy of `ids.xsd` that `xsd.exe` can process. This is what the build compiles (see the `CXX_Tree_Mapping_Rule` item in `PGSuperIfcExtensions.vcxproj`). |
-| `ids-binding.hxx` / `ids-binding.cxx` | **Generated** by the `xsd cxx-tree` build step from `ids-binding.xsd`. Checked in for IntelliSense and first-build convenience; regenerated automatically when `ids-binding.xsd` or the project file changes. |
+| `ids-binding.hxx` / `ids-binding.cxx` | **Generated** by the `xsd cxx-tree` build step from `ids-binding.xsd`. Not in version control, because a Clean deletes them. They are regenerated automatically on every build when they are missing or when `ids-binding.xsd` or the project file changes. Build the project once before relying on IntelliSense. |
 
 ## Why a locally-adapted schema
 
