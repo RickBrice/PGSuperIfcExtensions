@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IEPluginExample
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -44,4 +44,14 @@ public:
 
 private:
    CBitmap m_Bitmap;
+};
+
+// Creates a new PGSplice project from a bridge in an IFC model. The import is the same as PGSuper's; the project starts
+// from IfcImportTemplate.spt, whose spliced girders the import reduces to single segments
+// (ReduceToSingleSegmentGirders in IfcBridgeImporter.cpp)
+class CPGSpliceProjectImporter : public CPGSuperProjectImporter
+{
+public:
+   CLSID GetCLSID() const override;
+   CString GetTemplateFilePath() const override;
 };

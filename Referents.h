@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -23,53 +23,86 @@
 
 #include "Properties.h"
 #include <IFace\Bridge.h>
+#include <IFace\Alignment.h>
 #include <PsgLib\GirderLabel.h>
 
 #include <WBFLCogo\CogoHelpers.h>
 #include <Units\StationFormat.h>
+#include <GeomModel/GeomModel.h>
+
+// Computes a real-world (on-alignment, zero-offset) Cartesian position at 'station', for use as
+// IfcLinearPlacement.CartesianPosition - a fallback location for viewers that can't evaluate
+// IfcPointByDistanceExpression against the alignment curve (LIP002).
+template <typename Schema>
+typename Schema::IfcAxis2Placement3D GetStationCartesianPosition(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, double station)
+{
+   GET_IFACE2(pBroker, IRoadway, pAlignment);
+   CComPtr<IPoint2d> point;
+   pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::pcGlobal, &point);
+   Float64 x, y;
+   point->Location(&x, &y);
+   Float64 z = pAlignment->GetElevation(station, 0.0);
+
+   // RefDirection is the 3D tangent to the alignment at this station (horizontal bearing combined
+   // with the profile grade), and Axis is the corresponding "up" direction, tilted to stay
+   // perpendicular to that tangent rather than assumed to be global (0,0,1).
+   CComPtr<IDirection> bearing;
+   pAlignment->GetBearing(station, &bearing);
+   Float64 angle;
+   bearing->get_Value(&angle);
+   Float64 grade = pAlignment->GetProfileGrade(station);
+
+   WBFL::Geometry::Vector3d tangent(cos(angle), sin(angle), grade);
+   tangent.Normalize();
+   WBFL::Geometry::Vector3d global_up(0, 0, 1);
+   WBFL::Geometry::Vector3d y_axis = global_up.Cross(tangent);
+   WBFL::Geometry::Vector3d axis = tangent.Cross(y_axis); // "up", tilted to remain perpendicular to the tangent
+
+   return file.addPlacement3d(x, y, z, axis.X(), axis.Y(), axis.Z(), tangent.X(), tangent.Y(), tangent.Z());
+}
 
 template <typename Schema>
-typename Schema::IfcRelNests* GetReferentNest(IfcHierarchyHelper<Schema>& file, typename Schema::IfcAlignment* alignment)
+typename Schema::IfcRelNests GetReferentNest(hierarchy_helper<Schema>& file, typename Schema::IfcAlignment alignment)
 {
-   auto nests = alignment->IsNestedBy();
-   for (auto nest : *nests)
+   auto nests = alignment.IsNestedBy();
+   for (auto& nest : nests)
    {
-      auto related_objects = nest->RelatedObjects();
-      for (auto related_object : *related_objects)
+      auto related_objects = nest.RelatedObjects();
+      for (auto& related_object : related_objects)
       {
-         if (auto referent = related_object->as<IfcSchema::IfcReferent>())
+         if (auto referent = related_object.template as<IfcSchema::IfcReferent>())
          {
             return nest;
          }
       }
    }
 
-   typename Schema::IfcObjectDefinition::list::ptr referents(new typename Schema::IfcObjectDefinition::list);
-   auto rel_nests = new typename Schema::IfcRelNests(IfcParse::IfcGlobalId(), nullptr, boost::none, std::string("Nests referents"), alignment, referents);
-   file.addEntity(rel_nests);
+   std::vector<typename Schema::IfcObjectDefinition> referents;
+   auto rel_nests = file.create<typename Schema::IfcRelNests>().initialize(ifcopenshell::global_id(), {}, std::nullopt, std::string("Nests referents"), alignment, referents);
+
    return rel_nests;
 }
 
 // Creates a positioning referent for the given alignment. IfcAlignment <-> IfcRelPositions <-> IfcReferent
 // The alignment positions the referent (otherwise we don't know which alignment the stationing applies to)
 template <typename Schema>
-typename Schema::IfcReferent* CreatePositioningReferent(IfcHierarchyHelper<Schema>& file, typename Schema::IfcAlignment* alignment, std::string name, double station, typename Schema::IfcLinearPlacement* placement)
+typename Schema::IfcReferent CreatePositioningReferent(hierarchy_helper<Schema>& file, typename Schema::IfcAlignment alignment, std::string name, double station, typename Schema::IfcLinearPlacement placement)
 {
-   auto referent = new typename Schema::IfcReferent(IfcParse::IfcGlobalId(), nullptr, name, boost::none, boost::none, placement, nullptr, Schema::IfcReferentTypeEnum::IfcReferentType_POSITION);
-   file.addEntity(referent);
+   auto referent = file.create<typename Schema::IfcReferent>().initialize(ifcopenshell::global_id(), {}, name, std::nullopt, std::nullopt, placement, {}, Schema::IfcReferentTypeEnum::IfcReferentType_POSITION);
+
 
    // create and assign Pset_Stationing
-   typename Schema::IfcProperty::list::ptr pset_station_properties(new typename Schema::IfcProperty::list);
-   pset_station_properties->push(new typename Schema::IfcPropertySingleValue(std::string("Station"), boost::none, new typename Schema::IfcLengthMeasure(station), nullptr));
+   std::vector<typename Schema::IfcProperty> pset_station_properties;
+   pset_station_properties.push_back(file.create<typename Schema::IfcPropertySingleValue>().initialize(std::string("Station"), std::nullopt, file.create<typename Schema::IfcLengthMeasure>().initialize(station), {}));
 
-   auto property_set = new typename Schema::IfcPropertySet(IfcParse::IfcGlobalId(), nullptr, std::string("Pset_Stationing"), boost::none, pset_station_properties);
-   file.addEntity(property_set);
+   auto property_set = file.create<typename Schema::IfcPropertySet>().initialize(ifcopenshell::global_id(), {}, std::string("Pset_Stationing"), std::nullopt, pset_station_properties);
 
-   typename Schema::IfcObjectDefinition::list::ptr referents(new typename Schema::IfcObjectDefinition::list);
-   referents->push(referent);
 
-   auto rel_defines_by_properties = new typename Schema::IfcRelDefinesByProperties(IfcParse::IfcGlobalId(), nullptr, std::string("Relates pier station properties to referent"), boost::none, referents, property_set);
-   file.addEntity(rel_defines_by_properties);
+   std::vector<typename Schema::IfcObjectDefinition> referents;
+   referents.push_back(referent);
+
+   auto rel_defines_by_properties = file.create<typename Schema::IfcRelDefinesByProperties>().initialize(ifcopenshell::global_id(), {}, std::string("Relates pier station properties to referent"), std::nullopt, referents, property_set);
+
 
    // IfcAlignment <-> IfcRelPositions <-> IfcReferent
    // the alignment positions the referent (otherwise we don't know which alignment the stationing applies to)
@@ -80,22 +113,22 @@ typename Schema::IfcReferent* CreatePositioningReferent(IfcHierarchyHelper<Schem
 
 //
 //template <typename Schema>
-//void AddPositioningReferent(IfcHierarchyHelper<Schema>& file, typename Schema::IfcAlignment* alignment, typename Schema::IfcReferent* referent,typename Schema::IfcProduct* product)
+//void AddPositioningReferent(hierarchy_helper<Schema>& file, typename Schema::IfcAlignment alignment, typename Schema::IfcReferent referent,typename Schema::IfcProduct product)
 //{
 //
-//   typename Schema::IfcRelNests* nest = GetReferentNest<Schema>(file, alignment);
+//   typename Schema::IfcRelNests nest = GetReferentNest<Schema>(file, alignment);
 //   auto related_objects = nest->RelatedObjects();
-//   related_objects->push(referent);
+//   related_objects.push_back(referent);
 //   nest->setRelatedObjects(related_objects);
 //   //std::sort(related_objects->begin(), related_objects->end(),
-//   //   [](typename Schema::IfcObjectDefinition* obj1, typename Schema::IfcObjectDefinition* obj2)
+//   //   [](typename Schema::IfcObjectDefinition obj1, typename Schema::IfcObjectDefinition obj2)
 //   //   {
-//   //      typename Schema::IfcReferent* ref1 = obj1->as<typename Schema::IfcReferent>();
-//   //      typename Schema::IfcReferent* ref2 = obj2->as<typename Schema::IfcReferent>();
+//   //      typename Schema::IfcReferent ref1 = obj1->as<typename Schema::IfcReferent>();
+//   //      typename Schema::IfcReferent ref2 = obj2->as<typename Schema::IfcReferent>();
 //   //      if (ref1 && ref2)
 //   //      {
-//   //         typename Schema::IfcReal* value1 = GetProperty<Schema, Schema::IfcReal>(ref1, "Pset_Stationing", "Station");
-//   //         typename Schema::IfcReal* value2 = GetProperty<Schema, Schema::IfcReal>(ref2, "Pset_Stationing", "Station");
+//   //         typename Schema::IfcReal value1 = GetProperty<Schema, Schema::IfcReal>(ref1, "Pset_Stationing", "Station");
+//   //         typename Schema::IfcReal value2 = GetProperty<Schema, Schema::IfcReal>(ref2, "Pset_Stationing", "Station");
 //   //         if (value1 && value2)
 //   //         {
 //   //            return (double)(*value1) < (double)(*value2);
@@ -107,31 +140,32 @@ typename Schema::IfcReferent* CreatePositioningReferent(IfcHierarchyHelper<Schem
 //}
 
 // Assigns Pset_LinearReferencingMethod to the alignment, declaring that stationing (LRMName "station-point")
-// is measured in feet as an absolute distance along the alignment (LRMType PEnum_LRMType.LRM_ABSOLUTE).
+// is measured in metres, the project length unit the stations are written in, as an absolute distance along the alignment
+// (LRMType PEnum_LRMType.LRM_ABSOLUTE). LRMUnit is a label (ISO 19148's unit name).
 template <typename Schema>
-void DefineLinearReferencingMethod(IfcHierarchyHelper<Schema>& file)
+void DefineLinearReferencingMethod(hierarchy_helper<Schema>& file)
 {
    auto alignment = file.getSingle<typename Schema::IfcAlignment>();
 
-   typename Schema::IfcProperty::list::ptr list_of_properties(new typename Schema::IfcProperty::list);
-   list_of_properties->push(new typename Schema::IfcPropertySingleValue(std::string("LRMName"), boost::none, new typename Schema::IfcLabel(std::string("station-point")), nullptr));
+   std::vector<typename Schema::IfcProperty> list_of_properties;
+   list_of_properties.push_back(file.create<typename Schema::IfcPropertySingleValue>().initialize(std::string("LRMName"), std::nullopt, file.create<typename Schema::IfcLabel>().initialize(std::string("station-point")), {}));
 
    // PEnum_LRMType
    std::vector<std::string> enum_values{ "LRM_ABSOLUTE","LRM_INTERPOLATIVE","LRM_RELATIVE","LRM_USERDEFINED" };
-   auto property_enum_values = createPropertyEnumeration<Schema>("PEnum_LRMType", enum_values); // creates an IfcPropertyEnumeration
-   auto lrm_type = createPropertyEnumeratedValue<Schema>("LRMType", property_enum_values, "LRM_ABSOLUTE"); // creates an IfcPropertyEnumeratedValue
-   list_of_properties->push(lrm_type);
+   auto property_enum_values = createPropertyEnumeration<Schema>(file, "PEnum_LRMType", enum_values); // creates an IfcPropertyEnumeration
+   auto lrm_type = createPropertyEnumeratedValue<Schema>(file, "LRMType", property_enum_values, "LRM_ABSOLUTE"); // creates an IfcPropertyEnumeratedValue
+   list_of_properties.push_back(lrm_type);
 
-   list_of_properties->push(new typename Schema::IfcPropertySingleValue(std::string("LRMUnit"), boost::none, new typename Schema::IfcLabel(std::string("foot")), nullptr));
+   list_of_properties.push_back(file.create<typename Schema::IfcPropertySingleValue>().initialize(std::string("LRMUnit"), std::nullopt, file.create<typename Schema::IfcLabel>().initialize(std::string("metre")), {}));
 
-   auto property_set = new typename Schema::IfcPropertySet(IfcParse::IfcGlobalId(), nullptr, std::string("Pset_LinearReferencingMethod"), boost::none, list_of_properties);
-   file.addEntity(property_set);
+   auto property_set = file.create<typename Schema::IfcPropertySet>().initialize(ifcopenshell::global_id(), {}, std::string("Pset_LinearReferencingMethod"), std::nullopt, list_of_properties);
+
 
    AddPropertySet(file, alignment, property_set);
 }
 
 template <typename Schema>
-void CreateAlignmentStartStationReferent(IfcHierarchyHelper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options)
+void CreateAlignmentStartStationReferent(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options)
 {
    USES_CONVERSION;
 
@@ -151,39 +185,40 @@ void CreateAlignmentStartStationReferent(IfcHierarchyHelper<Schema>& file, std::
    //
 
    // Referent position
-   auto point_on_alignment = new typename Schema::IfcPointByDistanceExpression(
-      new typename Schema::IfcLengthMeasure(0.0),
-      boost::none, boost::none, boost::none,
+   auto point_on_alignment = file.create<typename Schema::IfcPointByDistanceExpression>().initialize(
+      file.create<typename Schema::IfcLengthMeasure>().initialize(0.0),
+      std::nullopt, std::nullopt, std::nullopt,
       directrix);
-   auto relative_placement = new typename Schema::IfcAxis2PlacementLinear(point_on_alignment, nullptr, nullptr);
-   auto referent_placement = new typename Schema::IfcLinearPlacement(nullptr, relative_placement, nullptr);
+   auto relative_placement = file.create<typename Schema::IfcAxis2PlacementLinear>().initialize(point_on_alignment, {}, {});
+   auto fallback_placement = GetStationCartesianPosition<Schema>(file, pBroker, startStation);
+   auto referent_placement = file.create<typename Schema::IfcLinearPlacement>().initialize({}, relative_placement, fallback_placement);
 
    // Create referent
-   auto start_station_referent = new typename Schema::IfcReferent(IfcParse::IfcGlobalId(), nullptr, std::string("Start of alignment station"), boost::none, boost::none, referent_placement, nullptr, Schema::IfcReferentTypeEnum::IfcReferentType_STATION);
+   auto start_station_referent = file.create<typename Schema::IfcReferent>().initialize(ifcopenshell::global_id(), {}, std::string("Start of alignment station"), std::nullopt, std::nullopt, referent_placement, {}, Schema::IfcReferentTypeEnum::IfcReferentType_STATION);
 
    // Define properties for Pset_Stationing
-   typename Schema::IfcProperty::list::ptr pset_station_properties(new typename Schema::IfcProperty::list);
-   pset_station_properties->push(new typename Schema::IfcPropertySingleValue(std::string("Station"), boost::none, new typename Schema::IfcLengthMeasure(startStation), nullptr));
+   std::vector<typename Schema::IfcProperty> pset_station_properties;
+   pset_station_properties.push_back(file.create<typename Schema::IfcPropertySingleValue>().initialize(std::string("Station"), std::nullopt, file.create<typename Schema::IfcLengthMeasure>().initialize(startStation), {}));
 
    // Create Pset and assign properties
-   auto property_set = new typename Schema::IfcPropertySet(IfcParse::IfcGlobalId(), nullptr, std::string("Pset_Stationing"), boost::none, pset_station_properties);
-   file.addEntity(property_set);
+   auto property_set = file.create<typename Schema::IfcPropertySet>().initialize(ifcopenshell::global_id(), {}, std::string("Pset_Stationing"), std::nullopt, pset_station_properties);
+
 
    // Assign the property set to the referent
-   typename Schema::IfcObjectDefinition::list::ptr referents(new Schema::IfcObjectDefinition::list);
-   referents->push(start_station_referent);
+   std::vector<typename Schema::IfcObjectDefinition> referents;
+   referents.push_back(start_station_referent);
 
-   auto rel_defines_by_properties = new typename Schema::IfcRelDefinesByProperties(IfcParse::IfcGlobalId(), nullptr, std::string("Relates start station properties to referent"), boost::none, referents, property_set);
-   file.addEntity(rel_defines_by_properties);
+   auto rel_defines_by_properties = file.create<typename Schema::IfcRelDefinesByProperties>().initialize(ifcopenshell::global_id(), {}, std::string("Relates start station properties to referent"), std::nullopt, referents, property_set);
+
 
    //
    // Nest the referent to alignment
    //
    auto alignment = file.getSingle<typename Schema::IfcAlignment>();
-   typename Schema::IfcRelNests* nest = GetReferentNest<Schema>(file, alignment);
-   auto related_objects = nest->RelatedObjects();
-   related_objects->push(start_station_referent);
-   nest->setRelatedObjects(related_objects);
+   typename Schema::IfcRelNests nest = GetReferentNest<Schema>(file, alignment);
+   auto related_objects = nest.RelatedObjects();
+   related_objects.push_back(start_station_referent);
+   nest.setRelatedObjects(related_objects);
 }
 
 // Returns the key point label for the referent at the start of 'segment', given the segment that
@@ -194,13 +229,13 @@ void CreateAlignmentStartStationReferent(IfcHierarchyHelper<Schema>& file, std::
 // T.S./S.T./S.C./C.S. mark the tangent/spiral and spiral/curve transitions of a spiraled curve.
 // P.C.C. marks a compound curve (two circular arcs meeting directly, no intervening tangent).
 template <typename Schema>
-std::string GetHorizontalKeyPointLabel(typename Schema::IfcAlignmentSegment* prev_segment, typename Schema::IfcAlignmentSegment* segment)
+std::string GetHorizontalKeyPointLabel(typename Schema::IfcAlignmentSegment prev_segment, typename Schema::IfcAlignmentSegment segment)
 {
    if (!prev_segment) return "P.O.B."; // Point of Beginning
    if (!segment) return "P.O.E.";      // Point of Ending
 
-   auto prev_type = prev_segment->DesignParameters()->as<typename Schema::IfcAlignmentHorizontalSegment>()->PredefinedType();
-   auto type = segment->DesignParameters()->as<typename Schema::IfcAlignmentHorizontalSegment>()->PredefinedType();
+   auto prev_type = prev_segment.DesignParameters().template as<typename Schema::IfcAlignmentHorizontalSegment>().PredefinedType();
+   auto type = segment.DesignParameters().template as<typename Schema::IfcAlignmentHorizontalSegment>().PredefinedType();
 
    if (prev_type == Schema::IfcAlignmentHorizontalSegmentTypeEnum::IfcAlignmentHorizontalSegmentType_LINE)
    {
@@ -233,10 +268,10 @@ std::string GetHorizontalKeyPointLabel(typename Schema::IfcAlignmentSegment* pre
 // with no vertical curve. V.C.C. marks a compound vertical curve (two parabolic arcs meeting
 // directly at their PVI, no intervening constant grade).
 template <typename Schema>
-std::string GetVerticalKeyPointLabel(typename Schema::IfcAlignmentSegment* prev_segment, typename Schema::IfcAlignmentSegment* segment)
+std::string GetVerticalKeyPointLabel(typename Schema::IfcAlignmentSegment prev_segment, typename Schema::IfcAlignmentSegment segment)
 {
-   auto prev_type = prev_segment->DesignParameters()->as<typename Schema::IfcAlignmentVerticalSegment>()->PredefinedType();
-   auto type = segment->DesignParameters()->as<typename Schema::IfcAlignmentVerticalSegment>()->PredefinedType();
+   auto prev_type = prev_segment.DesignParameters().template as<typename Schema::IfcAlignmentVerticalSegment>().PredefinedType();
+   auto type = segment.DesignParameters().template as<typename Schema::IfcAlignmentVerticalSegment>().PredefinedType();
 
    if (prev_type == Schema::IfcAlignmentVerticalSegmentTypeEnum::IfcAlignmentVerticalSegmentType_CONSTANTGRADIENT)
    {
@@ -256,34 +291,35 @@ std::string GetVerticalKeyPointLabel(typename Schema::IfcAlignmentSegment* prev_
 // Creates an IfcReferent at 'distance_along' the alignment directrix, named "<label> (<station>)", with
 // its Pset_Stationing.Station property set. Does not nest the referent to anything -- the caller does that.
 template <typename Schema>
-typename Schema::IfcReferent* CreateKeyPointReferent(IfcHierarchyHelper<Schema>& file, typename Schema::IfcCurve* directrix, const std::string& label, double distance_along, double station, const WBFL::Units::StationFormat& station_format)
+typename Schema::IfcReferent CreateKeyPointReferent(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, typename Schema::IfcCurve directrix, const std::string& label, double distance_along, double station, const WBFL::Units::StationFormat& station_format)
 {
    USES_CONVERSION;
 
-   auto point_on_alignment = new typename Schema::IfcPointByDistanceExpression(
-      new typename Schema::IfcLengthMeasure(distance_along),
-      boost::none, boost::none, boost::none,
+   auto point_on_alignment = file.create<typename Schema::IfcPointByDistanceExpression>().initialize(
+      file.create<typename Schema::IfcLengthMeasure>().initialize(distance_along),
+      std::nullopt, std::nullopt, std::nullopt,
       directrix);
-   auto relative_placement = new typename Schema::IfcAxis2PlacementLinear(point_on_alignment, nullptr, nullptr);
-   auto referent_placement = new typename Schema::IfcLinearPlacement(nullptr, relative_placement, nullptr);
+   auto relative_placement = file.create<typename Schema::IfcAxis2PlacementLinear>().initialize(point_on_alignment, {}, {});
+   auto fallback_placement = GetStationCartesianPosition<Schema>(file, pBroker, station);
+   auto referent_placement = file.create<typename Schema::IfcLinearPlacement>().initialize({}, relative_placement, fallback_placement);
 
    std::ostringstream os;
    os << label << " (" << T2A(WBFL::COGO::Station(station).AsString(station_format).c_str()) << ")";
 
-   auto referent = new typename Schema::IfcReferent(IfcParse::IfcGlobalId(), nullptr, os.str(), boost::none, boost::none, referent_placement, nullptr, Schema::IfcReferentTypeEnum::IfcReferentType_POSITION);
-   file.addEntity(referent);
+   auto referent = file.create<typename Schema::IfcReferent>().initialize(ifcopenshell::global_id(), {}, os.str(), std::nullopt, std::nullopt, referent_placement, {}, Schema::IfcReferentTypeEnum::IfcReferentType_POSITION);
 
-   typename Schema::IfcProperty::list::ptr pset_station_properties(new typename Schema::IfcProperty::list);
-   pset_station_properties->push(new typename Schema::IfcPropertySingleValue(std::string("Station"), boost::none, new typename Schema::IfcLengthMeasure(station), nullptr));
 
-   auto property_set = new typename Schema::IfcPropertySet(IfcParse::IfcGlobalId(), nullptr, std::string("Pset_Stationing"), boost::none, pset_station_properties);
-   file.addEntity(property_set);
+   std::vector<typename Schema::IfcProperty> pset_station_properties;
+   pset_station_properties.push_back(file.create<typename Schema::IfcPropertySingleValue>().initialize(std::string("Station"), std::nullopt, file.create<typename Schema::IfcLengthMeasure>().initialize(station), {}));
 
-   typename Schema::IfcObjectDefinition::list::ptr referents(new typename Schema::IfcObjectDefinition::list);
-   referents->push(referent);
+   auto property_set = file.create<typename Schema::IfcPropertySet>().initialize(ifcopenshell::global_id(), {}, std::string("Pset_Stationing"), std::nullopt, pset_station_properties);
 
-   auto rel_defines_by_properties = new typename Schema::IfcRelDefinesByProperties(IfcParse::IfcGlobalId(), nullptr, std::string("Relates key point station properties to referent"), boost::none, referents, property_set);
-   file.addEntity(rel_defines_by_properties);
+
+   std::vector<typename Schema::IfcObjectDefinition> referents;
+   referents.push_back(referent);
+
+   auto rel_defines_by_properties = file.create<typename Schema::IfcRelDefinesByProperties>().initialize(ifcopenshell::global_id(), {}, std::string("Relates key point station properties to referent"), std::nullopt, referents, property_set);
+
 
    return referent;
 }
@@ -291,15 +327,15 @@ typename Schema::IfcReferent* CreateKeyPointReferent(IfcHierarchyHelper<Schema>&
 // Creates IfcReferent key-point markers for every segment transition in the horizontal alignment and
 // vertical profile (P.O.B., P.O.E., P.C., P.T., P.I., T.S., S.T., S.C., C.S., P.C.C. for horizontal;
 // B.V.C., E.V.C., P.V.I., V.C.C. for vertical) and nests them with two new IfcRelNests: the horizontal
-// key points to 'horizontal', and the vertical key points to 'vertical'.
+// key points to 'horizontal', and the vertical key points to 'vertical' (a nest without key points isn't created).
 //
 // horizontal/nests_horizontal_segments and vertical/nests_vertical_segments are the layouts and
 // segment nests created by CreateHorizontalAlignment/CreateVerticalProfile. The last entry in each
 // segment nest is the zero-length terminator segment (CT 4.1.7.1.1.2) and is skipped.
 template <typename Schema>
-void UpdateKeyPointReferents(IfcHierarchyHelper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options,
-   typename Schema::IfcAlignmentHorizontal* horizontal, typename Schema::IfcRelNests* nests_horizontal_segments,
-   typename Schema::IfcAlignmentVertical* vertical, typename Schema::IfcRelNests* nests_vertical_segments)
+void UpdateKeyPointReferents(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options,
+   typename Schema::IfcAlignmentHorizontal horizontal, typename Schema::IfcRelNests nests_horizontal_segments,
+   typename Schema::IfcAlignmentVertical vertical, typename Schema::IfcRelNests nests_vertical_segments)
 {
    GET_IFACE2(pBroker, IEAFDisplayUnits, pDisplayUnits);
    auto station_format = pDisplayUnits->GetStationFormat();
@@ -309,54 +345,58 @@ void UpdateKeyPointReferents(IfcHierarchyHelper<Schema>& file, std::shared_ptr<W
 
    auto directrix = GetAlignmentDirectrix<Schema>(file, options);
 
-   typename Schema::IfcObjectDefinition::list::ptr new_horizontal_referents(new typename Schema::IfcObjectDefinition::list);
-   typename Schema::IfcObjectDefinition::list::ptr new_vertical_referents(new typename Schema::IfcObjectDefinition::list);
+   std::vector<typename Schema::IfcObjectDefinition> new_horizontal_referents;
+   std::vector<typename Schema::IfcObjectDefinition> new_vertical_referents;
 
    // horizontal key points
    {
-      auto segments = nests_horizontal_segments->RelatedObjects();
-      auto end = std::prev(segments->end()); // skip the zero-length terminator segment
+      auto segments = nests_horizontal_segments.RelatedObjects();
+      auto end = std::prev(segments.end()); // skip the zero-length terminator segment
 
       double distance_along = 0.0;
-      typename Schema::IfcAlignmentSegment* prev_segment = nullptr;
-      for (auto iter = segments->begin(); iter != end; iter++)
+      typename Schema::IfcAlignmentSegment prev_segment;
+      for (auto iter = segments.begin(); iter != end; iter++)
       {
-         auto segment = (*iter)->as<typename Schema::IfcAlignmentSegment>();
-         auto dp = segment->DesignParameters()->as<typename Schema::IfcAlignmentHorizontalSegment>();
+         auto segment = iter->template as<typename Schema::IfcAlignmentSegment>();
+         auto dp = segment.DesignParameters().template as<typename Schema::IfcAlignmentHorizontalSegment>();
 
          auto label = GetHorizontalKeyPointLabel<Schema>(prev_segment, segment);
-         new_horizontal_referents->push(CreateKeyPointReferent<Schema>(file, directrix, label, distance_along, startStation + distance_along, station_format));
+         new_horizontal_referents.push_back(CreateKeyPointReferent<Schema>(file, pBroker, directrix, label, distance_along, startStation + distance_along, station_format));
 
-         distance_along += dp->SegmentLength();
+         distance_along += dp.SegmentLength();
          prev_segment = segment;
       }
 
-      auto label = GetHorizontalKeyPointLabel<Schema>(prev_segment, nullptr);
-      new_horizontal_referents->push(CreateKeyPointReferent<Schema>(file, directrix, label, distance_along, startStation + distance_along, station_format));
+      auto label = GetHorizontalKeyPointLabel<Schema>(prev_segment, {});
+      new_horizontal_referents.push_back(CreateKeyPointReferent<Schema>(file, pBroker, directrix, label, distance_along, startStation + distance_along, station_format));
    }
 
    // vertical key points (interior transitions only -- see GetVerticalKeyPointLabel)
    {
-      auto segments = nests_vertical_segments->RelatedObjects();
-      auto end = std::prev(segments->end()); // skip the zero-length terminator segment
+      auto segments = nests_vertical_segments.RelatedObjects();
+      auto end = std::prev(segments.end()); // skip the zero-length terminator segment
 
-      typename Schema::IfcAlignmentSegment* prev_segment = nullptr;
-      for (auto iter = segments->begin(); iter != end; iter++)
+      typename Schema::IfcAlignmentSegment prev_segment;
+      for (auto iter = segments.begin(); iter != end; iter++)
       {
-         auto segment = (*iter)->as<typename Schema::IfcAlignmentSegment>();
+         auto segment = iter->template as<typename Schema::IfcAlignmentSegment>();
          if (prev_segment)
          {
-            auto dp = segment->DesignParameters()->as<typename Schema::IfcAlignmentVerticalSegment>();
+            auto dp = segment.DesignParameters().template as<typename Schema::IfcAlignmentVerticalSegment>();
             auto label = GetVerticalKeyPointLabel<Schema>(prev_segment, segment);
-            new_vertical_referents->push(CreateKeyPointReferent<Schema>(file, directrix, label, dp->StartDistAlong(), startStation + dp->StartDistAlong(), station_format));
+            new_vertical_referents.push_back(CreateKeyPointReferent<Schema>(file, pBroker, directrix, label, dp.StartDistAlong(), startStation + dp.StartDistAlong(), station_format));
          }
          prev_segment = segment;
       }
    }
 
-   auto nests_horizontal_referents = new typename Schema::IfcRelNests(IfcParse::IfcGlobalId(), nullptr, boost::none, std::string("Nests horizontal key point referents with horizontal alignment"), horizontal, new_horizontal_referents);
-   file.addEntity(nests_horizontal_referents);
+   auto alignment = file.getSingle<typename Schema::IfcAlignment>();
 
-   auto nests_vertical_referents = new typename Schema::IfcRelNests(IfcParse::IfcGlobalId(), nullptr, boost::none, std::string("Nests vertical key point referents with vertical profile"), vertical, new_vertical_referents);
-   file.addEntity(nests_vertical_referents);
+   // a nest needs at least one related object; a profile with one grade has no vertical key points
+   if (!new_horizontal_referents.empty())
+      file.create<typename Schema::IfcRelNests>().initialize(ifcopenshell::global_id(), {}, std::nullopt, std::string("Nests horizontal key point referents with alignment"), alignment, new_horizontal_referents);
+
+   if (!new_vertical_referents.empty())
+      file.create<typename Schema::IfcRelNests>().initialize(ifcopenshell::global_id(), {}, std::nullopt, std::string("Nests vertical key point referents with alignment"), alignment, new_vertical_referents);
+
 }

@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IEPluginExample
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -25,13 +25,15 @@
 #include "IfcExtensions.h"
 #include "PGSuperProjectImporter.h"
 #include "IfcImporter.h"
+#include "MappingTableWindows.h"
+#include "MenuLogo.h"
 #include <EAF\EAFApp.h>
 #include <EAF\EAFUtilities.h>
 
 CPGSuperProjectImporter::CPGSuperProjectImporter()
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   VERIFY(m_Bitmap.LoadBitmap(IDB_BSI));
+   LoadMenuLogo(m_Bitmap);
 }
 
 CString CPGSuperProjectImporter::GetItemText() const
@@ -58,6 +60,19 @@ CString CPGSuperProjectImporter::GetTemplateFilePath() const
    return strFileName;
 }
 
+CLSID CPGSpliceProjectImporter::GetCLSID() const
+{
+   return CLSID_PGSpliceIfcProjectImporter;
+}
+
+CString CPGSpliceProjectImporter::GetTemplateFilePath() const
+{
+   CEAFApp* pApp = EAFGetApp();
+   CString strFileName = pApp->GetAppLocation();
+   strFileName += CString(_T("IfcImportTemplate.spt"));
+   return strFileName;
+}
+
 HRESULT CPGSuperProjectImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    HRESULT hr = E_FAIL;
@@ -68,6 +83,16 @@ HRESULT CPGSuperProjectImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBrok
 
       CIfcImportOptions options;
       options.model_elements = CIfcImportOptions::ModelElements::AlignmentAndBridge;
+
+      // the IFC Import window: the configured mapping table, or another table for this import
+      {
+         AFX_MANAGE_STATE(AfxGetStaticModuleState());
+         CIfcImportTableDlg tableDlg(fileName);
+         if (tableDlg.DoModal() != IDOK)
+            return hr;
+         options.mapping_file = tableDlg.m_strTable;
+         options.mapping_source = tableDlg.m_Source;
+      }
 
       hr = CIfcImporter(pBroker).ImportFromIFC(fileName, options);
    }

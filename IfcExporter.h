@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -21,80 +21,16 @@
 ///////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <map>
+#include <string>
+#include <PsgLib\Keys.h>
+#include "IfcMappingTable.h"
+#include "IfcRoundTripMerge.h"
+
+#include "IfcExportOptions.h"
+#include "ExportProfile.h"
+
 namespace WBFL { namespace EAF { class Broker; }; };
-
-class CIfcExportOptions
-{
-public:
-   enum class Schema
-   {
-      Schema_4x3_add2
-   };
-
-   enum class ModelElements
-   {
-      AlignmentOnly,
-      AlignmentAndBridge,
-      GirderOnly
-   };
-
-   enum class AlignmentModel
-   {
-      Polyline, // IfcPolyline (3D wire)
-      GradientCurve // IfcGradientCurve
-   };
-
-   enum class Tangents
-   {
-      Polyline, // use IfcPolyline to model alignment tangents
-      Line // use IfcLine to model alignmenttangents
-   };
-
-   enum class Representations
-   {
-      Curve3dOnly,
-      Curve3dAndFootPrint
-   };
-
-   enum class SweepProfile
-   {
-      Polyline, // use IfcPolyline for sweep profile
-      IndexedPolyCurve // use IfcIndexedPolyCurve for sweep profile
-   };
-
-   enum class BeamPlacement
-   {
-      Linear,
-      Local
-   };
-
-   enum class BeamModel
-   {
-      SectionedSolidHorizontal,
-      PolygonalFaceSet,
-      FacetedBrep
-   };
-
-   Schema schema = Schema::Schema_4x3_add2;
-   ModelElements model_elements = ModelElements::AlignmentAndBridge;
-   CGirderKey girderKey = CGirderKey(0,0); // only valid for model_elements = ModelElements::GirderOnly
-   bool classify = true;
-   AlignmentModel alignment_model = AlignmentModel::GradientCurve;
-   Tangents tangents = Tangents::Line;
-   Representations representations = Representations::Curve3dOnly;
-   SweepProfile sweep_profile = SweepProfile::Polyline;
-   bool include_rebar = true;
-   bool include_camber = true;
-   bool include_quantities = true;
-   bool display_units_for_properties = true; // if true, properties will be exported in display units. If false, properties will be exported in internal system units (which are typically metric for PGSuper)
-   BeamPlacement beam_placement = BeamPlacement::Linear;
-   BeamModel beam_model = BeamModel::SectionedSolidHorizontal;
-
-   // Sometimes when girders are installed at a very steep angle, the ends of the girders
-   // are battered so that the end faces are vertical when the beam is erected.
-   // PGSuper doesn't explicitly model batter, but we can export batter geometry.
-   bool batter_ends = false; // set to false because PGSuper doesn't support batter
-};
 
 ///////////////////////////////////////////////////////////////////////////
 // CIfcExporter
@@ -104,20 +40,37 @@ public:
     CIfcExporter(void);
     ~CIfcExporter(void);
 
-    bool BuildModel(std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options, const CString& strFilePath);
+    // Builds the model of the export profile (ExportProfile.h): the standard export (CExportProfile::Standard()), or an
+    // export extension's. Every profile's model is built the same way; the profile's hooks add to it.
+    // Throws CIfcMappingTableException if the mapping table can't be used, CIfcExtensionException if the profile's
+    // extension can't be used or one of its hooks fails
+    bool BuildModel(std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options, const CString& strFilePath, const CExportProfile& profile);
+
+    // The mapping table files of the last BuildModel, the selected table first, e.g. for the export log
+    const std::vector<std::string>& GetMappingTableFiles() const { return m_MappingTableFiles; }
+
+    // What the last BuildModel with a source model changed in the copy of it
+    const RoundTripMergeResult& GetMergeResult() const { return m_MergeResult; }
+
+    // The lines the profile's hooks logged in the last BuildModel, whether it succeeded or not
+    const std::vector<std::string>& GetExtensionLog() const { return m_ExtensionLog; }
 
 private:
+    std::vector<std::string> m_MappingTableFiles;
+    RoundTripMergeResult m_MergeResult;
+    std::vector<std::string> m_ExtensionLog;
+
     template <typename Schema>
-    bool BuildModel(std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options, const CString& strFilePath);
+    bool BuildModel(std::shared_ptr<WBFL::EAF::Broker> pBroker, const CIfcExportOptions& options, const CString& strFilePath, const CExportProfile& profile);
 };
 
 
 template <typename Schema>
-typename Schema::IfcCartesianPoint* ConvertPoint(IPoint2d* pPoint, bool bMirror = false)
+typename Schema::IfcCartesianPoint ConvertPoint(hierarchy_helper<Schema>& file, IPoint2d* pPoint, bool bMirror = false)
 {
    Float64 x, y;
    pPoint->Location(&x, &y);
    x = IsZero(x) ? 0.0 : x;
    y = IsZero(y) ? 0.0 : y;
-   return new typename Schema::IfcCartesianPoint(std::vector<double>{bMirror ? -x : x, y});
+   return file.create<typename Schema::IfcCartesianPoint>().initialize(std::vector<double>{bMirror ? -x : x, y});
 }

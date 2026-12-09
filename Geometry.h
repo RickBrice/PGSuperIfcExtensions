@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -89,6 +89,12 @@ struct Mesh {
    // Boundary extraction (outer boundary only)
    // ------------------------------------------------------------
    Wire boundary() const;
+
+   // ------------------------------------------------------------
+   // Lowest and highest elevation of the mesh surface at a point in plan,
+   // or nullopt if the point is outside the plan footprint of the mesh
+   // ------------------------------------------------------------
+   std::optional<std::pair<double, double>> z_range_at(double x, double y) const;
 
    void print(std::ostream& os) const;
 };

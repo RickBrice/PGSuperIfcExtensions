@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -24,17 +24,24 @@
 #include "afxdialogex.h"
 #include "IfcExporter.h"
 
-// CExportOptions dialog
+// CExportOptions - the "IFC" tab of CExportOptionsSheet (ExportOptionsSheet.h).
 
-class CExportOptions : public CDialog
+class CExportOptions : public CPropertyPage
 {
 	DECLARE_DYNAMIC(CExportOptions)
 
 public:
-	CExportOptions(CWnd* pParent = nullptr);   // standard constructor
+	CExportOptions();
 	virtual ~CExportOptions();
 
 	CIfcExportOptions options;
+
+	// Round trips: the model the project was imported from (empty if none), why it can't be used as it is (e.g. it changed
+	// since the import; empty if it can), and whether the export updates a copy of it. Set before the page is shown; the
+	// user can locate the model
+	CString m_strSourceModel;
+	CString m_strSourceModelProblem;
+	bool m_bUpdateSourceModel = false;
 
 // Dialog Data
 #ifdef AFX_DESIGN_TIME
@@ -46,5 +53,17 @@ protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV support
 
 	void OnSpanChanged();
+	afx_msg void OnIncludeRebarClicked();
+	afx_msg void OnBrowseSourceModel();
+	afx_msg void OnUpdateSourceModelClicked();
+
+	// A round trip only updates a copy of the model, so the other options don't apply: they're disabled
+	void UpdateRoundTripEnable();
+
+	void UpdateSourceModelControls();
+
+	// Rebar Model radios only mean something when rebar is being exported at all.
+	void UpdateRebarRepresentationEnable();
+
 	DECLARE_MESSAGE_MAP()
 };

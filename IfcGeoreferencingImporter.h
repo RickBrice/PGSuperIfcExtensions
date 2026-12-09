@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -21,8 +21,18 @@
 ///////////////////////////////////////////////////////////////////////
 #pragma once
 
-inline const std::string BSDD_URI = "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/"; 
+#include "IfcImporter.h"
+#include <IFace\Project.h>
 
-inline std::string BSDD_PROPERTY(const std::string& p) {
-   return BSDD_URI + std::string("prop/") + p;
-}
+class CIfcGeoreferencingImporter
+{
+public:
+   CIfcGeoreferencingImporter(CIfcImporter& importer);
+   CIfcImporter::ImportResult Import(ifcopenshell::file& file);
+
+private:
+   CIfcImporter& m_Importer;
+
+   IfcSchema::IfcProjectedCRS GetProjectedCRS(ifcopenshell::file& file);
+   IfcSchema::IfcMapConversion GetMapConversion(ifcopenshell::file& file);
+};

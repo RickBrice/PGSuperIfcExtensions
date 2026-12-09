@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -22,164 +22,72 @@
 #include "stdafx.h"
 #include "IfcImporter.h"
 #include "IfcImporterException.h"
+#include "IfcGeoreferencingImporter.h"
 #include "IfcAlignmentImporter.h"
 #include "IfcBridgeImporter.h"
 #include "Units.h"
 #include "ImportResults.h"
+#include "IfcMappingTable.h"
+#include "IfcProjectMappingTable.h"
+#include "IfcTargetReader.h"
 
 #include <EAF/AutoProgress.h>
 
-std::string& to_lower(std::string& s)
+Float64 CIfcImporter::m_Precision = 0.001;
+CIfcImportUnits CIfcImporter::m_Units;
+std::unique_ptr<CIfcMappingTable> CIfcImporter::m_pMappingTable;
+std::unique_ptr<CIfcTargetReader> CIfcImporter::m_pTargetReader;
+CRoundTripRecorder CIfcImporter::m_RoundTripRecorder;
+
+const CIfcTargetReader& CIfcImporter::GetTargetReader()
 {
-   std::transform(s.begin(), s.end(), s.begin(), [](auto c) {return std::tolower(c); });
-   return s;
+   ASSERT(m_pTargetReader); // only available during an import
+   return *m_pTargetReader;
 }
 
-Float64 CIfcImporter::m_Precision = 0.001;
+void CIfcImporter::ExcludeElements(const std::set<int>& ids)
+{
+   ASSERT(m_pTargetReader); // only available during an import
+   m_pTargetReader->ExcludeElements(ids);
+}
+
+void CIfcImporter::LoadMappingTable()
+{
+   m_pTargetReader.reset();
+   m_pMappingTable.reset();
+
+   std::filesystem::path path(m_Options.mapping_file.GetString());
+   m_pMappingTable = CIfcMappingTable::LoadActive(path, m_Options.mapping_source);
+   m_pMappingTable->LogFiles();
+   m_pTargetReader = std::make_unique<CIfcTargetReader>(*m_pMappingTable, m_Units);
+}
 
 CIfcImporter::CIfcImporter(std::shared_ptr<WBFL::EAF::Broker> pBroker) :
    m_pBroker(pBroker)
 {
-   m_pLengthUnit = nullptr;
-   m_pAngleUnit = nullptr;
 }
 
 CIfcImporter::~CIfcImporter(void)
 {
 }
 
-void CIfcImporter::InitUnits(IfcParse::IfcFile& file)
+void CIfcImporter::InitUnits(ifcopenshell::file& file)
 {
+   WBFL::System::Logger::Info(_T("Initializing units and precision from IFC file."));
    auto geometric_representation_contexts = file.instances_by_type<IfcSchema::IfcGeometricRepresentationContext>();
-   auto geometric_representation_context = (0 < geometric_representation_contexts->size()) ? *(geometric_representation_contexts->begin()) : nullptr;
+   auto geometric_representation_context = (0 < geometric_representation_contexts.size()) ? geometric_representation_contexts.front() : IfcSchema::IfcGeometricRepresentationContext{};
 #pragma Reminder("WORKING HERE - There could be multiple geometric representation contexts, how do we know if we have the right one?")
-   if (geometric_representation_context && geometric_representation_context->Precision() != boost::none)
+   if (geometric_representation_context && geometric_representation_context.Precision() != std::nullopt)
    {
-      m_Precision = *(geometric_representation_context->Precision());
+      m_Precision = *(geometric_representation_context.Precision());
    }
 
-#pragma Reminder("WORKING HERE - UNITS - THERE ARE MANY CASES THIS DOESN'T DEAL WITH")
-   auto unit_assignment_instances = file.instances_by_type<IfcSchema::IfcUnitAssignment>();
-   CHECK(unit_assignment_instances->size() == 1);
-   auto unit_assignment = *(unit_assignment_instances->begin());
-   auto units = unit_assignment->Units();
-   for (auto unit : *units)
-   {
-      auto derived_unit = unit->as<IfcSchema::IfcDerivedUnit>();
-      auto monitary_unit = unit->as<IfcSchema::IfcMonetaryUnit>();
-      auto si_unit = unit->as<IfcSchema::IfcSIUnit>();
-      auto conversion_based_unit = unit->as<IfcSchema::IfcConversionBasedUnit>();
-      auto conversion_based_unit_with_offset = unit->as<IfcSchema::IfcConversionBasedUnitWithOffset>();
+   m_Units.Init(file);
 
-      if (si_unit)
-      {
-         if (si_unit->Name() == IfcSchema::IfcSIUnitName::IfcSIUnitName_METRE)
-         {
-            if (si_unit->Prefix() != boost::none)
-            {
-               switch (*(si_unit->Prefix()))
-               {
-               case IfcSchema::IfcSIPrefix::IfcSIPrefix_KILO:
-                  m_pLengthUnit = &WBFL::Units::Measure::Kilometer;
-                  break;
-
-               case IfcSchema::IfcSIPrefix::IfcSIPrefix_CENTI:
-                  m_pLengthUnit = &WBFL::Units::Measure::Centimeter;
-                  break;
-
-               case IfcSchema::IfcSIPrefix::IfcSIPrefix_MILLI:
-                  m_pLengthUnit = &WBFL::Units::Measure::Millimeter;
-                  break;
-
-               default:
-                  CHECK(false); // unit prefix isn't supported
-               }
-            }
-            else
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::Meter;
-            }
-            continue;
-         }
-
-         if (si_unit->Name() == IfcSchema::IfcSIUnitName::IfcSIUnitName_RADIAN)
-         {
-            CHECK(si_unit->Prefix() == boost::none); // not expecting anything like Kilo-radians
-            m_pAngleUnit = &WBFL::Units::Measure::Radian;
-            continue;
-         }
-      }
-
-      if (conversion_based_unit)
-      {
-         auto conversion_factor = GetConversionFactor<IfcSchema>(conversion_based_unit);
-
-         auto measure_with_unit = conversion_based_unit->ConversionFactor();
-         auto unit_component = measure_with_unit->UnitComponent()->as<IfcSchema::IfcSIUnit>();
-
-         if (conversion_based_unit->UnitType() == IfcSchema::IfcUnitEnum::IfcUnit_PLANEANGLEUNIT)
-         {
-            CHECK(unit_component->Name() == IfcSchema::IfcSIUnitName::IfcSIUnitName_RADIAN);
-
-            if (IsEqual(conversion_factor, WBFL::Units::Measure::Degree.GetConvFactor()))
-            {
-               m_pAngleUnit = &WBFL::Units::Measure::Degree;
-            }
-         }
-         else if (conversion_based_unit->UnitType() == IfcSchema::IfcUnitEnum::IfcUnit_LENGTHUNIT)
-         {
-            if (unit_component->Prefix() == IfcSchema::IfcSIPrefix::IfcSIPrefix_MILLI)
-            {
-               // lengths are in millimeter, so divide the conversion factor by 1000.
-               // so it is in meter so we can match the WBFL::Measure::Length conversion factors, which convert to/from meter
-               conversion_factor /= 1000.0;
-            }
-
-            CHECK(unit_component->Name() == IfcSchema::IfcSIUnitName::IfcSIUnitName_METRE);
-
-            std::string name = conversion_based_unit->Name();
-            to_lower(name);
-            if (IsEqual(conversion_factor, WBFL::Units::Measure::Feet.GetConvFactor()) || name == std::string("foot"))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::Feet;
-            }
-            else if (IsEqual(conversion_factor, WBFL::Units::Measure::USSurveyFoot.GetConvFactor()) || name == std::string("us survey foot"))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::USSurveyFoot;
-            }
-            else if (IsEqual(conversion_factor, WBFL::Units::Measure::Inch.GetConvFactor()) || name == std::string("inch"))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::Inch;
-            }
-            else if (IsEqual(conversion_factor, WBFL::Units::Measure::Mile.GetConvFactor()) || name == std::string("mile"))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::Mile;
-            }
-            else if (IsEqual(conversion_factor, WBFL::Units::Measure::Yard.GetConvFactor()) || name == std::string("yard"))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::Yard;
-            }
-            else if (IsEqual(conversion_factor, WBFL::Units::Measure::USSurveyYard.GetConvFactor()))
-            {
-               m_pLengthUnit = &WBFL::Units::Measure::USSurveyYard;
-            }
-            else
-            {
-               CHECK(false); // we don't have a unit of measure for this
-            }
-         }
-         continue;
-      }
-   }
-
-   // if the file doesn't have unit information,
-   // assume meter and radian
-   if (m_pLengthUnit == nullptr)
-      m_pLengthUnit = &WBFL::Units::Measure::Meter;
-
-   if(m_pAngleUnit == nullptr)
-      m_pAngleUnit = &WBFL::Units::Measure::Radian;
-
+   // Geometry is always in project units
+   USES_CONVERSION;
+   m_LengthUnit = WBFL::Units::Length(m_Units.GetConversionFactor({}, IfcSchema::IfcUnitEnum::IfcUnit_LENGTHUNIT), A2T(m_Units.GetProjectUnitName(IfcSchema::IfcUnitEnum::IfcUnit_LENGTHUNIT).c_str()));
+   m_AngleUnit = WBFL::Units::Angle(m_Units.GetConversionFactor({}, IfcSchema::IfcUnitEnum::IfcUnit_PLANEANGLEUNIT), A2T(m_Units.GetProjectUnitName(IfcSchema::IfcUnitEnum::IfcUnit_PLANEANGLEUNIT).c_str()));
 }
 
 // Here is a good reference to redirecting cout
@@ -231,12 +139,21 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
    USES_CONVERSION;
 
+
+   m_Options = options;
+
    HRESULT hr = S_OK;
    try
    {
       m_pOldLogStream = WBFL::System::Logger::SetOutput(&m_LogStream);
 
-      std::unique_ptr<IfcParse::IfcFile> pFile = nullptr;
+      WBFL::System::Logger::Info(_T("Starting IFC import from file"));
+
+      // The mapping table first, so a table problem is reported before the model is read
+      LoadMappingTable();
+      m_RoundTripRecorder.Clear();
+
+      std::unique_ptr<ifcopenshell::file> pFile = nullptr;
 
       GET_IFACE(IEAFProgress, pProgress);
       WBFL::EAF::AutoProgress ap(pProgress);
@@ -249,9 +166,9 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
       p.copyfmt(std::cout);
       std::cout.rdbuf(p.rdbuf());
 
-      Logger::Root().SetOutput(&std::cout, &std::cout);
+      ifcopenshell::logger::root().set_output(&std::cout, &std::cout);
 
-      pFile = std::make_unique<IfcParse::IfcFile>(T2A(strFilePath.GetBuffer()));
+      pFile = std::make_unique<ifcopenshell::file>(T2A(strFilePath.GetBuffer()));
 
       if (!pFile->good())
       {
@@ -266,6 +183,10 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
 
          InitUnits(*pFile);
 
+         auto import_georef_result = ImportGeoreferencing(*pFile);
+         if (import_georef_result == ImportResult::Fail)
+            hr = E_FAIL;
+
          auto import_alignment_result = ImportAlignment(*pFile);
          if (import_alignment_result == ImportResult::Fail)
             hr = E_FAIL;
@@ -276,7 +197,13 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
          {
             auto import_result = ImportBridge(*pFile,import_alignment_result == ImportResult::NotFound);
             if (import_result == ImportResult::Fail || import_result == ImportResult::NotFound)
+            {
+               // the reasons are logged above. Say so at the end, where an interactive user looks first
+               WBFL::System::Logger::Error(import_result == ImportResult::NotFound ? "IFC import failed: no bridge was imported (see the errors above)." : "IFC import failed: the bridge couldn't be imported (see the errors above).");
                hr = E_FAIL;
+            }
+            else
+               RecordRoundTrip(*pFile, strFilePath);
          }
 
          pEvents->FirePendingEvents();
@@ -293,21 +220,103 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
        WBFL::System::Logger::Info(os.str().c_str());
        hr = E_FAIL;
     }
+    catch (const CIfcMappingTableException& e)
+    {
+       // the table can't be used. Don't fall back to another table, the results would differ without notice
+       std::ostringstream os;
+       os << "IFC import failed:\n" << e.what();
+       WBFL::System::Logger::Error(os.str().c_str());
+       hr = E_FAIL;
+    }
+    catch (const std::exception& e)
+    {
+       // IfcOpenShell reports errors by throwing std::exception (e.g. the geometry iterator)
+       // Don't let them escape - that terminates the application
+       std::ostringstream os;
+       os << "IFC import failed:\n" << e.what();
+       WBFL::System::Logger::Info(os.str().c_str());
+       hr = E_FAIL;
+    }
+    catch (...)
+    {
+       WBFL::System::Logger::Info(_T("IFC import failed:\nUnknown exception"));
+       hr = E_FAIL;
+    }
 
-    CImportResults dlg(m_LogStream);
-    dlg.DoModal();
+    if (m_pTargetReader)
+       m_pTargetReader->LogNotFoundSummary();
+
+    // the project remembers the table, so its exports default to it. A command line import doesn't (it names the table)
+    if (SUCCEEDED(hr) && m_pMappingTable && options.interactive && options.model_elements == CIfcImportOptions::ModelElements::AlignmentAndBridge)
+       RememberImportTable(m_pBroker, *m_pMappingTable);
+
+    WBFL::System::Logger::Info(_T("Done IFC import from file"));
+
+    // the project keeps the log for the session (View > IFC Import Log)
+    std::string log_text = m_LogStream.str();
+    GET_IFACE(IIfcImportLog, pImportLog);
+    pImportLog->SetImportLog(log_text, std::wstring(strFilePath.GetString()));
+
+    if (m_Options.interactive)
+    {
+       CImportResults dlg(log_text, strFilePath);
+       dlg.DoModal();
+    }
+    else if (!m_Options.log_file.IsEmpty())
+    {
+       std::ofstream log(m_Options.log_file.GetString());
+       log << m_LogStream.str();
+    }
 
     WBFL::System::Logger::SetOutput(m_pOldLogStream);
+
+    m_pTargetReader.reset();
+    m_pMappingTable.reset();
 
    return hr;
 }
 
-CIfcImporter::ImportResult CIfcImporter::ImportAlignment(IfcParse::IfcFile& file)
+void CIfcImporter::RecordRoundTrip(ifcopenshell::file& file, const CString& strFilePath)
+{
+   // the project, site, and bridge parts are one each
+   if (auto projects = file.instances_by_type<IfcSchema::IfcProject>(); !projects.empty())
+      m_RoundTripRecorder.Record(roundtrip_key::Project(), projects.front().id());
+   if (auto sites = file.instances_by_type<IfcSchema::IfcSite>(); !sites.empty())
+      m_RoundTripRecorder.Record(roundtrip_key::Site(), sites.front().id());
+   for (const auto& part : file.instances_by_type<IfcSchema::IfcBridgePart>())
+   {
+      if (!part.PredefinedType())
+         continue;
+      switch (*part.PredefinedType())
+      {
+      case IfcSchema::IfcBridgePartTypeEnum::IfcBridgePartType_SUPERSTRUCTURE: m_RoundTripRecorder.Record(roundtrip_key::Superstructure(), part.id()); break;
+      case IfcSchema::IfcBridgePartTypeEnum::IfcBridgePartType_SUBSTRUCTURE: m_RoundTripRecorder.Record(roundtrip_key::Substructure(), part.id()); break;
+      case IfcSchema::IfcBridgePartTypeEnum::IfcBridgePartType_DECK: m_RoundTripRecorder.Record(roundtrip_key::DeckPart(), part.id()); break;
+      default: break;
+      }
+   }
+
+   GET_IFACE(IBridgeDescription, pIBridgeDesc);
+   auto registry = m_RoundTripRecorder.MakeRegistry(file, *pIBridgeDesc->GetBridgeDescription(), DescribeSourceModel(std::filesystem::path(strFilePath.GetString())));
+   GET_IFACE(IIfcRoundTrip, pRoundTrip);
+   pRoundTrip->SetRoundTripRegistry(registry);
+
+   std::ostringstream os;
+   os << "The project remembers " << registry.elements.size() << " elements of the IFC model, so an export can update a copy of it.";
+   WBFL::System::Logger::Info(os.str());
+}
+
+CIfcImporter::ImportResult CIfcImporter::ImportGeoreferencing(ifcopenshell::file& file)
+{
+   return CIfcGeoreferencingImporter(*this).Import(file);
+}
+
+CIfcImporter::ImportResult CIfcImporter::ImportAlignment(ifcopenshell::file& file)
 {
    return CIfcAlignmentImporter(*this).Import(file);
 }
 
-CIfcImporter::ImportResult CIfcImporter::ImportBridge(IfcParse::IfcFile& file,bool bDeriveAlignmentFromDeck)
+CIfcImporter::ImportResult CIfcImporter::ImportBridge(ifcopenshell::file& file,bool bDeriveAlignmentFromDeck)
 {
    return CIfcBridgeImporter(*this).Import(file, bDeriveAlignmentFromDeck);
 }

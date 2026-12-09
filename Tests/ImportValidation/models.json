@@ -1,0 +1,97 @@
+{
+  "template": "../../IfcImportTemplate.pgt",
+  "models": [
+    {
+      "name": "PGSuper",
+      "pgs": "models/PGSuper_Import_Model.pgs",
+      "property_units": [ "Display", "System" ],
+      "check_added_reinforcement": true
+    },
+    {
+      "name": "PGSuper-SI",
+      "comment": "The PGSuper model with SI display units (made by the run: display_units), exported with its properties in display units. The units are SI units (MPa, mm, ...), which IDS checkers must read right (check_units, and the export's design-value IDS)",
+      "pgs": "models/PGSuper_Import_Model.pgs",
+      "display_units": "SI",
+      "property_units": [ "Display" ]
+    },
+    {
+      "name": "PGSuper-WSDOT",
+      "comment": "The WF66G and WF100G girders are in the WSDOT library: they match their library entries and fill their strand grids. Without it (the run's configuration) the import makes new entries",
+      "pgs": "models/PGSuper_Import_Model.pgs",
+      "configuration": "WSDOT (Local)",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-LongitudinalRebar",
+      "comment": "The PGSuper model with five rows of longitudinal girder bars (top and bottom faces; full length, from the left and right ends, and centered layouts; #4, #5, and #6 bars) instead of the library's single top row",
+      "pgs": "models/PGSuper_LongitudinalRebar.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-Skew",
+      "pgs": "models/PGSuper_Skew_Straight.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-Skew-Bearings",
+      "pgs": "models/PGSuper_Skew_Straight_Bearings.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-Skew-AlongPier",
+      "pgs": "models/PGSuper_Skew_Straight_AlongPier.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-Superelevation",
+      "pgs": "models/PGSuper_Superelevation.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-Superelevation-NoProfile",
+      "pgs": "models/PGSuper_Superelevation.pgs",
+      "property_units": [ "System" ],
+      "remove_from_export": [ "IfcAlignmentVertical" ],
+      "tolerances": { "at[*].profile.grade": 0.0002 }
+    },
+    {
+      "name": "PGSuper-Superelevation-Skew",
+      "comment": "The superelevation model with skewed piers (20 L, 10 L, normal, 15 R): the deck is cut along skewed lines across the superelevation transition",
+      "pgs": "models/PGSuper_Superelevation_Skew.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PGSuper-ExteriorGirders",
+      "pgs": "models/PGSuper_ExteriorGirders.pgs",
+      "property_units": [ "System" ]
+    },
+    {
+      "name": "PennDOT",
+      "ifc": "models/PennDOT_Rearick_Rd_323010451_STR1.ifc",
+      "mapping": "mappings/PennDOT.ifcmap"
+    },
+    {
+      "name": "PennDOT-StandardTable",
+      "ifc": "models/PennDOT_Rearick_Rd_323010451_STR1.ifc",
+      "expect_log": [ "_PS Concrete Beams.Type = \"PA Bulb-Tee 33/31.25\"", "_Bearing Assembly.Fixity = \"Fixed\"" ]
+    },
+    {
+      "name": "Iowa",
+      "ifc": "models/Iowa_ADCMS_Pilot_US59_over_IA92_2025_07_09.ifc.zip",
+      "mapping": "mappings/Iowa.ifcmap"
+    },
+    {
+      "name": "Iowa-StandardTable",
+      "ifc": "models/Iowa_ADCMS_Pilot_US59_over_IA92_2025_07_09.ifc.zip",
+      "expect_log": [ "IaDOT_PPCB.2_Type = \"BTB45\"", "Bearing Item - ItemTypes.3_Fixity = \"Fixed\"", "elements may be haunches" ]
+    },
+    {
+      "name": "TxDOT",
+      "comment": "The US 77 CRP test model (OpenBridge Designer, BridgeOnly-spatialized): an IfcBridge with PredefinedType NOTDEFINED, abutments and piers without referents or bearings of their own (they are located at the support lines of the girder ends and bearings), and two structures side by side, each deck in slabs between joints (the one on the alignment is imported)",
+      "ifc": "models/US77-CRP-Test-BridgeOnly-spatialized.ifc.zip",
+      "mapping": "mappings/TxDOT.ifcmap",
+      "timeout": 3600,
+      "expect_log": [ "28 support lines from 414 girder ends", "structures side by side", "elements are selected as the deck" ]
+    }
+  ]
+}

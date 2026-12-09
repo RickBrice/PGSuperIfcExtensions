@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright � 1999-2026  Washington State Department of Transportation
+// Copyright © 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -32,12 +32,16 @@
 #include "resource.h"
 
 #undef max // this is a non-standard macro and it interferes with IfcOpenShell - undefine it.
-#define IFOPSH_WITH_ROCKSDB
-#pragma warning(disable:4250)
-#include <ifcparse/IfcHierarchyHelper.h>
-#include <ifcparse/IfcSchema.h>
+#undef min // this is a non-standard macro and it interferes with IfcOpenShell - undefine it.
 
-#include <ifcparse/IfcAlignmentHelper.h>
+#ifndef IFOPSH_WITH_ROCKSDB // IfcExtensionSdk.props defines it
+#define IFOPSH_WITH_ROCKSDB
+#endif
+#pragma warning(disable:4250)
+#include <ifcparse/hierarchy_helper.h>
+#include <ifcparse/schema.h>
+
+#include <ifcparse/alignment_helper.h>
 
 #define IfcSchema Ifc4x3_add2
 

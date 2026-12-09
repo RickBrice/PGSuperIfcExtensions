@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -23,6 +23,9 @@
 
 #include <IFace/Tools.h>
 #include <IFace\Project.h>
+#include "IfcImportUnits.h"
+#include "IfcMappingTable.h"
+#include "IfcRoundTrip.h"
 
 class CIfcImportOptions
 {
@@ -34,7 +37,22 @@ public:
    };
 
    ModelElements model_elements = ModelElements::AlignmentAndBridge;
+
+   // When false, the import runs without user interaction (e.g. from the command line).
+   // No dialogs are shown, choices default to the first option, and the import
+   // log is written to log_file instead of being displayed.
+   bool interactive = true;
+   CString log_file;
+
+   // Mapping table chosen for this import: /IfcMapping on the command line, or the IFC Import window
+   // (mapping_source says which). When empty, the configured table (Configure BridgeLink), else the installed
+   // standard table, is used (CIfcMappingTable::LoadActive). The project remembers the table a bridge import used.
+   CString mapping_file;
+   MappingTableSource mapping_source = MappingTableSource::CommandLine;
 };
+
+class CIfcMappingTable;
+class CIfcTargetReader;
 
 
 ///////////////////////////////////////////////////////////////////////////
@@ -61,22 +79,52 @@ public:
 
    std::shared_ptr<WBFL::EAF::Broker> GetBroker() { return m_pBroker; }
 
-   const WBFL::Units::Length& GetLengthUnit() const { return *m_pLengthUnit; }
-   const WBFL::Units::Angle& GetAngleUnit() const { return *m_pAngleUnit; }
+   bool IsInteractive() const { return m_Options.interactive; }
+
+   // True when the alignment has a vertical alignment with segments. Otherwise the bridge import measures the profile
+   // from the top of the deck (RoadwaySection.h)
+   bool HasProfile() const { return m_bHasProfile; }
+   void SetHasProfile(bool bHasProfile) { m_bHasProfile = bHasProfile; }
+
+   // Project length and angle units, for converting geometric values to system units
+   const WBFL::Units::Length& GetLengthUnit() const { return m_LengthUnit; }
+   const WBFL::Units::Angle& GetAngleUnit() const { return m_AngleUnit; }
+
+   // Converts property values to system units. See CIfcImportUnits
+   static const CIfcImportUnits& GetUnits() { return m_Units; }
+
+   // Reads target values through the mapping table of the current import. See CIfcTargetReader
+   static const CIfcTargetReader& GetTargetReader();
+
+   // Leaves elements out of every element role for the rest of the import (CIfcTargetReader::ExcludeElements)
+   static void ExcludeElements(const std::set<int>& ids);
+
+   // Collects the elements of the model the import uses, for the project's round trip registry (IfcRoundTrip.h)
+   static CRoundTripRecorder& GetRoundTripRecorder() { return m_RoundTripRecorder; }
 
 
 private:
    std::shared_ptr<WBFL::EAF::Broker> m_pBroker;
+   CIfcImportOptions m_Options;
    static Float64 m_Precision;
-   const WBFL::Units::Length* m_pLengthUnit;
-   const WBFL::Units::Angle* m_pAngleUnit;
+   static CIfcImportUnits m_Units;
+   static std::unique_ptr<CIfcMappingTable> m_pMappingTable;
+   static std::unique_ptr<CIfcTargetReader> m_pTargetReader;
+   static CRoundTripRecorder m_RoundTripRecorder;
+   WBFL::Units::Length m_LengthUnit{ 1.0, _T("m") };
+   WBFL::Units::Angle m_AngleUnit{ 1.0, _T("rad") };
    std::ostringstream m_LogStream;
+   bool m_bHasProfile = false;
    std::ostream* m_pOldLogStream = nullptr;
 
+   ImportResult ImportGeoreferencing(ifcopenshell::file& file);
+   ImportResult ImportAlignment(ifcopenshell::file& file);
+   ImportResult ImportBridge(ifcopenshell::file& file, bool bDeriveAlignmentFromDeck);
 
-   ImportResult ImportAlignment(IfcParse::IfcFile& file);
-   ImportResult ImportBridge(IfcParse::IfcFile& file, bool bDeriveAlignmentFromDeck);
+   void InitUnits(ifcopenshell::file& file);
+   void LoadMappingTable();
 
-   void InitUnits(IfcParse::IfcFile& file);
+   // Makes the project's round trip registry from what the import recorded
+   void RecordRoundTrip(ifcopenshell::file& file, const CString& strFilePath);
 };
 

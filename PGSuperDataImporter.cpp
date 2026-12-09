@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // IFC Extension for PGSuper
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -28,13 +28,14 @@
 #include <EAF/AutoProgress.h>
 #include <IFace\Project.h>
 #include "ImportOptions.h"
+#include "MenuLogo.h"
 
 /////////////////////////////////////////////////////////////////////////////
 // CPGSuperDataImporter
 CPGSuperDataImporter::CPGSuperDataImporter()
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   VERIFY(m_Bitmap.LoadBitmap(IDB_BSI));
+   LoadMenuLogo(m_Bitmap);
 }
 
 STDMETHODIMP CPGSuperDataImporter::Init(UINT nCmdID)

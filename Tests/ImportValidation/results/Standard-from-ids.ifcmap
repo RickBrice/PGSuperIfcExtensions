@@ -1,0 +1,745 @@
+{
+  "comment": "Generated from the IDS Standard.ids. Assign targets and element roles in the binding file and generate the table again, rather than editing this table.",
+  "format": "PGSuperIfcMapping",
+  "version": 1,
+  "name": "Standard (TPF/usBridge) (PGSuper IFC mapping table)",
+  "elements": {
+    "project": {"entity": "IfcProject"},
+    "site": {"entity": "IfcSite"},
+    "bridge": {"entity": "IfcBridge", "predefined_type": "GIRDER"},
+    "superstructure": {"entity": "IfcBridgePart", "predefined_type": "SUPERSTRUCTURE"},
+    "substructure": {"entity": "IfcBridgePart", "predefined_type": "SUBSTRUCTURE"},
+    "deck_part": {"entity": "IfcBridgePart", "predefined_type": "DECK"},
+    "pier": {"entity": "IfcBridgePart", "predefined_type": "PIER"},
+    "abutment": {"entity": "IfcBridgePart", "predefined_type": "ABUTMENT"},
+    "foundation": {"entity": "IfcBridgePart", "predefined_type": "FOUNDATION"},
+    "girder": {"entity": "IfcBeam", "predefined_type": "BEAM"},
+    "girder_assembly": {"entity": "IfcElementAssembly", "predefined_type": "GIRDER"},
+    "closure_joint": {"entity": "IfcBeam", "attributes": {"ObjectType": "CLOSUREJOINT"}},
+    "tendon": {"entity": "IfcTendon", "predefined_type": "STRAND"},
+    "tendon_bundle": {"entity": "IfcElementAssembly", "predefined_type": "TENDON_BUNDLE"},
+    "rebar": {"entity": "IfcReinforcingBar"},
+    "reinforcement_cage": {"entity": "IfcElementAssembly", "predefined_type": "REINFORCEMENT_UNIT"},
+    "deck": {"entity": "IfcSlab", "predefined_type": "FLOOR"},
+    "bearing": {"entity": "IfcBearing"},
+    "diaphragm": {"entity": "IfcBeam", "predefined_type": "DIAPHRAGM"},
+    "barrier": {"entity": "IfcWall", "predefined_type": "USERDEFINED", "attributes": {"ObjectType": "BARRIER"}}
+  },
+  "property_sets": [
+    {
+      "name": "Pset_ProjectCommon", "applies_to": "project", "condition": "always",
+      "properties": [
+        {"name": "ProjectType", "type": "IfcLabel", "value": "NEWBUILD", "enumeration": {"name": "PEnum_ProjectType", "values": ["MODIFICATION", "NEWBUILD", "OPERATIONMAINTENANCE", "RENOVATION", "REPAIR"]}}
+      ]
+    },
+    {
+      "name": "usBrPset_ProjectCommon", "applies_to": "project",
+      "properties": [
+        {"name": "ApprovalStatus", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ApprovalStatus"},
+        {"name": "FileNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/FileNumber"},
+        {"name": "LettingDate", "type": "IfcDate", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/LettingDate"},
+        {"name": "ModelPreparationDate", "type": "IfcDate", "target": "project.export_date", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ModelPreparationDate"},
+        {"name": "ModelVersion", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ModelVersion"},
+        {"name": "ProjectDirectory", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ProjectDirectory"},
+        {"name": "ProjectIdentification", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ProjectIdentification"},
+        {"name": "ProjectNumber", "type": "IfcLabel", "target": "project.job_number", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ProjectNumber"},
+        {"name": "ProjectURL", "type": "IfcURIReference", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ProjectURL"},
+        {"name": "PSEData", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PSEData"}
+      ]
+    },
+    {
+      "name": "usBrPset_ProjectLocation", "applies_to": "project", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_ProjectLocation",
+      "properties": [
+        {"name": "City", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/City"},
+        {"name": "County", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/County"},
+        {"name": "District", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/District"},
+        {"name": "State", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/State"},
+        {"name": "Section", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Section"},
+        {"name": "Township", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Township"},
+        {"name": "Range", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Range"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "bridge",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_BridgeGeometry", "applies_to": "bridge",
+      "properties": [
+        {"name": "BridgeEndStation", "type": "IfcLengthMeasure", "target": "bridge.end_station", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeEndStation"},
+        {"name": "BridgeEndStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeEndStationOffset"},
+        {"name": "BridgeLength", "type": "IfcPositiveLengthMeasure", "target": "bridge.length", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeLength"},
+        {"name": "BridgeSkew", "type": "IfcPlaneAngleMeasure", "target": "bridge.max_skew", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeSkew"},
+        {"name": "BridgeStartStation", "type": "IfcLengthMeasure", "target": "bridge.start_station", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeStartStation"},
+        {"name": "BridgeStartStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BridgeStartStationOffset"},
+        {"name": "LowBeamElevation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/LowBeamElevation"},
+        {"name": "NumberOfSpans", "type": "IfcInteger", "target": "bridge.number_of_spans", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/NumberOfSpans"},
+        {"name": "RoadwayWidth", "type": "IfcPositiveLengthMeasure", "target": "bridge.roadway_width", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/RoadwayWidth"}
+      ]
+    },
+    {
+      "name": "usBrPset_BridgeIdentification", "applies_to": "bridge",
+      "properties": [
+        {"name": "SNBIBridgeNumber", "type": "IfcLabel", "target": "bridge.id", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIBridgeNumber"},
+        {"name": "SNBIBridgeName", "type": "IfcLabel", "target": "bridge.name", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIBridgeName"}
+      ]
+    },
+    {
+      "name": "usBrPset_DesignLoading", "applies_to": "bridge",
+      "properties": [
+        {"name": "DesignMethodology", "type": "IfcLabel", "value": "LRFD", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DesignMethodology"},
+        {"name": "VehicularLiveLoad", "type": "IfcLabel", "target": "bridge.design_live_load", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/VehicularLiveLoad"}
+      ]
+    },
+    {
+      "name": "usBrPset_FeatureIdentification", "applies_to": "bridge",
+      "properties": [
+        {"name": "FeatureType", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/FeatureType"},
+        {"name": "FeatureLocation", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/FeatureLocation"},
+        {"name": "FeatureName", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/FeatureName"}
+      ]
+    },
+    {
+      "name": "usBrPset_Roadway", "applies_to": "bridge", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_Roadway",
+      "properties": [
+        {"name": "AnnualAverageDailyTraffic", "type": "IfcInteger", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AnnualAverageDailyTraffic"},
+        {"name": "AnnualAverageDailyTruckTraffic", "type": "IfcInteger", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AnnualAverageDailyTruckTraffic"},
+        {"name": "DesignAnnualAverageDailyTraffic", "type": "IfcInteger", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DesignAnnualAverageDailyTraffic"},
+        {"name": "DesignAnnualAverageDailyTruckTraffic", "type": "IfcInteger", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DesignAnnualAverageDailyTruckTraffic"},
+        {"name": "DesignTrafficYear", "type": "IfcInteger", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DesignTrafficYear"},
+        {"name": "MinimumHorizontalClearanceLeft", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MinimumHorizontalClearanceLeft"},
+        {"name": "MinimumHorizontalClearanceRight", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MinimumHorizontalClearanceRight"},
+        {"name": "RoadwayMinimumVerticalClearance", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/RoadwayMinimumVerticalClearance"},
+        {"name": "RoadwayName", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/RoadwayName"},
+        {"name": "RoadwayType", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/RoadwayType"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "bridge",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "superstructure",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_BridgePartCommon", "applies_to": "superstructure",
+      "properties": [
+        {"name": "EndSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndSkew"},
+        {"name": "EndStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStation"},
+        {"name": "EndStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStationOffset"},
+        {"name": "StartSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartSkew"},
+        {"name": "StartStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStation"},
+        {"name": "StartStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStationOffset"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "substructure",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_BridgePartCommon", "applies_to": "substructure",
+      "properties": [
+        {"name": "EndSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndSkew"},
+        {"name": "EndStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStation"},
+        {"name": "EndStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStationOffset"},
+        {"name": "StartSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartSkew"},
+        {"name": "StartStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStation"},
+        {"name": "StartStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStationOffset"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "deck_part",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_BridgePartCommon", "applies_to": "deck_part",
+      "properties": [
+        {"name": "EndSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndSkew"},
+        {"name": "EndStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStation"},
+        {"name": "EndStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStationOffset"},
+        {"name": "StartSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartSkew"},
+        {"name": "StartStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStation"},
+        {"name": "StartStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStationOffset"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "pier",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_SubstructureCommon", "applies_to": "pier",
+      "properties": [
+        {"name": "StationAheadBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationAheadBearing"},
+        {"name": "StationAtCenterline", "type": "IfcLengthMeasure", "target": "pier.station", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PierStation"},
+        {"name": "StationBackBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationBackBearing"},
+        {"name": "StationOffsetAheadBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetAheadBearing"},
+        {"name": "StationOffsetAtCenterline", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetAtCenterline"},
+        {"name": "StationOffsetBackBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetBackBearing"},
+        {"name": "SubstructureSkewAngle", "type": "IfcPlaneAngleMeasure", "target": "pier.skew", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SubstructureSkewAngle"},
+        {"name": "SubstructureType", "type": "IfcLabel", "value": "New", "enumeration": {"name": "usBrPEnum_SubstructureType", "values": ["New", "Other"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SubstructureType"},
+        {"name": "ReturnInterval", "type": "IfcTimeMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ReturnInterval"},
+        {"name": "ScourElevation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ScourElevation"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "abutment",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_SubstructureCommon", "applies_to": "abutment",
+      "properties": [
+        {"name": "StationAheadBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationAheadBearing"},
+        {"name": "StationAtCenterline", "type": "IfcLengthMeasure", "target": "pier.station", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PierStation"},
+        {"name": "StationBackBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationBackBearing"},
+        {"name": "StationOffsetAheadBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetAheadBearing"},
+        {"name": "StationOffsetAtCenterline", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetAtCenterline"},
+        {"name": "StationOffsetBackBearing", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StationOffsetBackBearing"},
+        {"name": "SubstructureSkewAngle", "type": "IfcPlaneAngleMeasure", "target": "pier.skew", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SubstructureSkewAngle"},
+        {"name": "SubstructureType", "type": "IfcLabel", "value": "New", "enumeration": {"name": "usBrPEnum_SubstructureType", "values": ["New", "Other"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SubstructureType"},
+        {"name": "ReturnInterval", "type": "IfcTimeMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ReturnInterval"},
+        {"name": "ScourElevation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ScourElevation"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "foundation",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "girder",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "girder",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "Pset_BeamCommon", "applies_to": "girder",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "PEnum_ElementStatus", "values": ["DEMOLISH", "EXISTING", "NEW", "TEMPORARY", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "Span", "type": "IfcPositiveLengthMeasure", "target": "girder.span"},
+        {"name": "Slope", "type": "IfcPlaneAngleMeasure", "target": "girder.slope"},
+        {"name": "Roll", "type": "IfcPlaneAngleMeasure", "target": "girder.roll"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "girder",
+      "properties": [
+        {"name": "StrengthClass", "type": "IfcLabel", "target": "girder.strength_class"}
+      ]
+    },
+    {
+      "name": "Pset_PrecastConcreteElementGeneral", "applies_to": "girder",
+      "properties": [
+        {"name": "TypeDesignation", "type": "IfcLabel", "target": "girder.family_name"},
+        {"name": "CornerChamfer", "type": "IfcPositiveLengthMeasure"},
+        {"name": "ManufacturingToleranceClass", "type": "IfcLabel"},
+        {"name": "FormStrippingStrength", "type": "IfcPressureMeasure", "target": "girder.fci", "import": false},
+        {"name": "LiftingStrength", "type": "IfcPressureMeasure", "target": "girder.fci", "import": false},
+        {"name": "ReleaseStrength", "type": "IfcPressureMeasure", "target": "girder.fci"},
+        {"name": "MinimumAllowableSupportLength", "type": "IfcPositiveLengthMeasure", "target": "girder.bunk_point"},
+        {"name": "InitialTension", "type": "IfcPressureMeasure", "target": "girder.jacking_stress"},
+        {"name": "TendonRelaxation", "type": "IfcPositiveRatioMeasure"},
+        {"name": "TransportationStrength", "type": "IfcPressureMeasure", "target": "girder.fc", "import": false},
+        {"name": "SupportDuringTransportDescription", "type": "IfcText", "value": "Assumed to be truck transported with bunking locations per MinimumAllowableSupportLength property"},
+        {"name": "HollowCorePlugging", "type": "IfcLabel"},
+        {"name": "CamberAtMidspan", "type": "IfcRatioMeasure", "target": "girder.camber_ratio"},
+        {"name": "BatterAtStart", "type": "IfcPlaneAngleMeasure", "target": "girder.batter"},
+        {"name": "BatterAtEnd", "type": "IfcPlaneAngleMeasure", "target": "girder.batter"},
+        {"name": "Twisting", "type": "IfcPlaneAngleMeasure"},
+        {"name": "Shortening", "type": "IfcRatioMeasure"},
+        {"name": "PieceMark", "type": "IfcLabel"},
+        {"name": "DesignLocationNumber", "type": "IfcLabel", "target": "girder.designation"}
+      ]
+    },
+    {
+      "name": "usBrPset_PrecastConcreteBeam", "applies_to": "girder",
+      "properties": [
+        {"name": "DeflectionLongTerm", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DeflectionLongTerm"},
+        {"name": "DeflectionShortTerm", "type": "IfcLengthMeasure", "target": "girder.screed_camber", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DeflectionShortTerm"},
+        {"name": "ElasticShortening", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ElasticShortening"},
+        {"name": "LiftingLoopLocation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/LiftingLoopLocation"},
+        {"name": "MidSpanCamberAfterLosses", "type": "IfcLengthMeasure", "target": "girder.camber_after_losses", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MidSpanCamberAfterLosses"},
+        {"name": "MidSpanCamberAtRelease", "type": "IfcLengthMeasure", "target": "girder.camber_at_release", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MidSpanCamberAtRelease"},
+        {"name": "MinimumTimeToDeckPlacement", "type": "IfcTimeMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MinimumTimetoDeckPlacement"},
+        {"name": "ShapeName", "type": "IfcLabel", "target": "girder.type_names", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ShapeName"},
+        {"name": "TopSurfaceFinish", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/TopSurfaceFinish"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "girder", "attach": "type", "condition": "always",
+      "properties": [
+        {"name": "AssemblyPlace", "type": "IfcLabel", "value": "FACTORY", "enumeration": {"name": "PEnum_AssemblyPlace", "values": ["FACTORY", "OFFSITE", "SITE", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "CastingMethod", "type": "IfcLabel", "value": "PRECAST", "enumeration": {"name": "PEnum_ConcreteCastingMethod", "values": ["INSITU", "MIXED", "PRECAST", "PRINTED", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "StrengthClass", "type": "IfcLabel", "value": "Override on entity instance"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "closure_joint", "condition": "always",
+      "properties": [
+        {"name": "AssemblyPlace", "type": "IfcLabel", "value": "SITE", "enumeration": {"name": "PEnum_AssemblyPlace", "values": ["FACTORY", "OFFSITE", "SITE", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "CastingMethod", "type": "IfcLabel", "value": "INSITU", "enumeration": {"name": "PEnum_ConcreteCastingMethod", "values": ["INSITU", "MIXED", "PRECAST", "PRINTED", "OTHER", "UNKNOWN", "UNSET"]}}
+      ]
+    },
+    {
+      "name": "Pset_ElementComponentCommon", "applies_to": "tendon", "condition": "always",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "enumeration": {"name": "PEnum_ElementStatus", "values": ["DEMOLISH", "EXISTING", "NEW", "TEMPORARY", "OTHER", "NOTKNOWN", "UNSET"]}, "target": "tendon.status"},
+        {"name": "CorrosionTreatment", "type": "IfcLabel", "enumeration": {"name": "PEnum_ElementComponentCorrosionTreatment", "values": ["EPOXYCOATED", "GALVANISED", "NONE", "PAINTED", "STAINLESS", "NOTDEFINED"]}, "target": "tendon.corrosion_treatment"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "tendon", "attach": "type",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "target": "tendon.status", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "tendon", "attach": "type",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_TendonDebonding", "applies_to": "tendon", "attach": "type", "condition": "always", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_TendonDebonding",
+      "properties": [
+        {"name": "DebondLengthStart", "type": "IfcLengthMeasure", "target": "tendon.debond_start", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DebondLengthStart"},
+        {"name": "DebondLengthEnd", "type": "IfcLengthMeasure", "target": "tendon.debond_end", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DebondLengthEnd"},
+        {"name": "DebondLengthMidspanToStart", "type": "IfcPositiveLengthMeasure", "target": "tendon.debond_midspan_to_start", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DebondLengthMidspanToStart"},
+        {"name": "DebondLengthMidspanToEnd", "type": "IfcPositiveLengthMeasure", "target": "tendon.debond_midspan_to_end", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DebondLengthMidspanToEnd"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_TendonMaterial", "applies_to": "tendon", "attach": "type",
+      "properties": [
+        {"name": "Specification", "type": "IfcLabel", "value": "ASTM A416 (AASHTO M203)", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Specification"},
+        {"name": "SpecificationVersion", "type": "IfcLabel", "value": "Unknown", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SpecificationVersion"},
+        {"name": "TendonGrade", "type": "IfcPressureMeasure", "target": "tendon.fpu", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/TendonGrade"},
+        {"name": "CoatingSpecification", "type": "IfcLabel", "value": "NONE", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingSpecification"},
+        {"name": "CoatingSpecificationVersion", "type": "IfcLabel", "value": "N/A", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingSpecificationVersion"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_TendonType", "applies_to": "tendon", "attach": "type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_ACI_TendonType",
+      "properties": [
+        {"name": "TendonType", "type": "IfcLabel", "value": "BARE", "enumeration": {"name": "usBrPEnum_TendonType", "values": ["TIGHTLY_SHEATHED", "DUCTED-BONDED", "DUCTED-UNBONDED", "BARE"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/TendonType"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_Tendon", "applies_to": "tendon", "attach": "type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_ACI_Tendon",
+      "properties": [
+        {"name": "StrandOrBarCount", "type": "IfcInteger", "value": 1, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StrandOrBarCount"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "tendon_bundle", "attach": "type",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "tendon_bundle", "attach": "type",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "rebar", "attach": "type",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "rebar", "attach": "type",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_Reinforcing", "applies_to": "rebar", "attach": "type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_Reinforcing",
+      "properties": [
+        {"name": "EmbedmentAtEnd", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EmbedmentAtEnd"},
+        {"name": "EmbedmentAtStart", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EmbedmentAtStart"},
+        {"name": "MinimumSpliceLength", "type": "IfcPositiveLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MinimumSpliceLength"},
+        {"name": "PlacementMethod", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PlacementMethod"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_ReinforcingMaterial", "applies_to": "rebar", "attach": "type", "condition": "always",
+      "properties": [
+        {"name": "Specification", "type": "IfcLabel", "target": "rebar.specification", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Specification"},
+        {"name": "SpecificationVersion", "type": "IfcLabel", "target": "rebar.specification_edition", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SpecificationVersion"},
+        {"name": "ReinforcingGrade", "type": "IfcPressureMeasure", "target": "rebar.fy", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ReinforcingGrade"},
+        {"name": "Subtype", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Subtype"},
+        {"name": "CoatingSpecification", "type": "IfcLabel", "value": "NONE", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingSpecification"},
+        {"name": "CoatingSpecificationVersion", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingSpecificationVersion"},
+        {"name": "CoatingSubtype", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingSubtype"},
+        {"name": "CoatedBeforeFabrication", "type": "IfcBoolean", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatedBeforeFabrication"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_ReinforcingBarType", "applies_to": "rebar", "attach": "type",
+      "properties": [
+        {"name": "BarMark", "type": "IfcLabel", "target": "rebar.bar_mark", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarMark"},
+        {"name": "BarMass", "type": "IfcMassMeasure", "target": "rebar.bar_mass", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarMass"},
+        {"name": "BarSize", "type": "IfcLabel", "target": "rebar.bar_size", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarSize"},
+        {"name": "EndEndPrep", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndEndPrep"},
+        {"name": "StartEndPrep", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartEndPrep"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_ReinforcingBar", "applies_to": "rebar", "attach": "type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_ACI_ReinforcingBar",
+      "properties": [
+        {"name": "BarElement", "type": "IfcLabel", "target": "rebar.bar_element", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarElement"},
+        {"name": "BarUse", "type": "IfcLabel", "target": "rebar.bar_use", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarUse"},
+        {"name": "BarPosition", "type": "IfcLabel", "target": "rebar.bar_position", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarPosition"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_ReinforcingCover", "applies_to": "rebar", "attach": "type",
+      "properties": [
+        {"name": "TopFaceCover", "type": "IfcPositiveLengthMeasure", "target": "rebar.cover_top", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/TopFaceCover"},
+        {"name": "SideFaceCover", "type": "IfcPositiveLengthMeasure", "target": "rebar.cover_side", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SideFaceCover"},
+        {"name": "EndFaceCover", "type": "IfcPositiveLengthMeasure", "target": "rebar.cover_end", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndFaceCover"},
+        {"name": "BottomFaceCover", "type": "IfcPositiveLengthMeasure", "target": "rebar.cover_bottom", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BottomFaceCover"}
+      ]
+    },
+    {
+      "name": "usBrPset_ACI_BarShape", "applies_to": "rebar", "attach": "type",
+      "properties": [
+        {"name": "StandardName", "type": "IfcLabel", "target": "rebar.shape_standard", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StandardName"},
+        {"name": "StandardVersion", "type": "IfcLabel", "target": "rebar.shape_standard_version", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StandardVersion"},
+        {"name": "BendShapeName", "type": "IfcLabel", "target": "rebar.bend_shape", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BendShapeName"},
+        {"name": "DefaultInsideBendRadius", "type": "IfcPositiveLengthMeasure", "target": "rebar.bend_radius", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DefaultInsideBendRadius"},
+        {"name": "DimensionA", "type": "IfcReal", "target": "rebar.dimension_a", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionA"},
+        {"name": "DimensionB", "type": "IfcReal", "target": "rebar.dimension_b", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionB"},
+        {"name": "DimensionC", "type": "IfcReal", "target": "rebar.dimension_c", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionC"},
+        {"name": "DimensionD", "type": "IfcReal", "target": "rebar.dimension_d", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionD"},
+        {"name": "DimensionE", "type": "IfcReal", "target": "rebar.dimension_e", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionE"},
+        {"name": "DimensionF", "type": "IfcReal", "target": "rebar.dimension_f", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionF"},
+        {"name": "DimensionG", "type": "IfcReal", "target": "rebar.dimension_g", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionG"},
+        {"name": "DimensionH", "type": "IfcReal", "target": "rebar.dimension_h", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionH"},
+        {"name": "DimensionJ", "type": "IfcReal", "target": "rebar.dimension_j", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionJ"},
+        {"name": "DimensionK", "type": "IfcReal", "target": "rebar.dimension_k", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionK"},
+        {"name": "DimensionR", "type": "IfcReal", "target": "rebar.dimension_r", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionR"},
+        {"name": "DimensionO", "type": "IfcReal", "target": "rebar.dimension_o", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionO"},
+        {"name": "DimensionV", "type": "IfcReal", "target": "rebar.dimension_v", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DimensionV"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "reinforcement_cage",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "reinforcement_cage",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "deck",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "deck",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "deck",
+      "properties": [
+        {"name": "AssemblyPlace", "type": "IfcLabel", "value": "SITE", "enumeration": {"name": "PEnum_AssemblyPlace", "values": ["FACTORY", "OFFSITE", "SITE", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "CastingMethod", "type": "IfcLabel", "value": "INSITU", "enumeration": {"name": "PEnum_ConcreteCastingMethod", "values": ["INSITU", "MIXED", "PRECAST", "PRINTED", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "StrengthClass", "type": "IfcLabel", "target": "deck.strength_class"}
+      ]
+    },
+    {
+      "name": "usBrPset_SlabCommon", "applies_to": "deck",
+      "properties": [
+        {"name": "CoatingNote", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CoatingNote"},
+        {"name": "CrossSectionalArea", "type": "IfcAreaMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CrossSectionalArea"},
+        {"name": "CrossSlope", "type": "IfcRatioMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/CrossSlope"},
+        {"name": "EndSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndSkew"},
+        {"name": "EndStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStation"},
+        {"name": "EndStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/EndStationOffset"},
+        {"name": "StartSkew", "type": "IfcPlaneAngleMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartSkew"},
+        {"name": "StartStation", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStation"},
+        {"name": "StartStationOffset", "type": "IfcLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/StartStationOffset"}
+      ]
+    },
+    {
+      "name": "usBrPset_RoadwaySlab", "applies_to": "deck", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_RoadwaySlab",
+      "properties": [
+        {"name": "FormType", "type": "IfcLabel", "value": "Wood", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/FormType"},
+        {"name": "SacrificialWearingThickness", "type": "IfcLengthMeasure", "target": "deck.sacrificial_depth", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SacrificialWearingThickness"},
+        {"name": "SurfaceArea", "type": "IfcAreaMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SurfaceArea"},
+        {"name": "SurfaceFinish", "type": "IfcText", "value": "Raked", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SurfaceFinish"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "bearing",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "bearing",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "Pset_BearingCommon", "applies_to": "bearing", "condition": "always",
+      "properties": [
+        {"name": "DisplacementAccommodated", "type": "IfcBoolean", "target": "bearing.displacement_accommodated", "import": false},
+        {"name": "RotationAccommodated", "type": "IfcBoolean", "target": "bearing.rotation_accommodated", "import": false}
+      ]
+    },
+    {
+      "name": "usBrPset_BearingCommon", "applies_to": "bearing", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_BearingCommon",
+      "properties": [
+        {"name": "VendorDesigned", "type": "IfcBoolean", "value": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/VendorDesigned"},
+        {"name": "MinimumBearingHeight", "type": "IfcPositiveLengthMeasure", "target": "bearing.height", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MinimumBearingHeight"},
+        {"name": "SlidingSkewAngle", "type": "IfcPlaneAngleMeasure", "value": 0.0, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SlidingSkewAngle"},
+        {"name": "BearingTopElevation", "type": "IfcLengthMeasure", "target": "bearing.top_elevation", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingTopElevation"},
+        {"name": "BearingBottomElevation", "type": "IfcLengthMeasure", "target": "bearing.bottom_elevation", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingBottomElevation"},
+        {"name": "BeamLongitudinalSlope", "type": "IfcNormalisedRatioMeasure", "target": "bearing.girder_slope_magnitude", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BeamLongitudinalSlope"},
+        {"name": "BearingThermalMovement", "type": "IfcNonNegativeLengthMeasure", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingThermalMovement"},
+        {"name": "SupportCondition", "type": "IfcLabel", "target": "bearing.support_condition", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SupportCondition"}
+      ]
+    },
+    {
+      "name": "usBrPset_ElastomericBearing", "applies_to": "bearing", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_ElastomericBearing",
+      "properties": [
+        {"name": "BearingHeight", "type": "IfcPositiveLengthMeasure", "target": "bearing.height", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingHeight"},
+        {"name": "BearingWidth", "type": "IfcPositiveLengthMeasure", "target": "bearing.width", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingWidth"},
+        {"name": "BearingLength", "type": "IfcPositiveLengthMeasure", "target": "bearing.length", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BearingLength"},
+        {"name": "Diameter", "type": "IfcPositiveLengthMeasure", "target": "bearing.diameter", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Diameter"},
+        {"name": "NumberOfPlates", "type": "IfcInteger", "target": "bearing.plate_count", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/NumberOfPlates"},
+        {"name": "PlateThickness", "type": "IfcPositiveLengthMeasure", "target": "bearing.plate_thickness", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PlateThickness"},
+        {"name": "ExternalLayerThickness", "type": "IfcPositiveLengthMeasure", "target": "bearing.cover_thickness", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/ExternalLayerThickness"},
+        {"name": "InternalLayerThickness", "type": "IfcPositiveLengthMeasure", "target": "bearing.layer_thickness", "import": false, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/InternalLayerThickness"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "diaphragm",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "diaphragm",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_Diaphragm", "applies_to": "diaphragm", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_Diaphragm",
+      "properties": [
+        {"name": "DiaphragmType", "type": "IfcLabel", "target": "diaphragm.type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/DiaphragmType"}
+      ]
+    },
+    {
+      "name": "PGSuperPset_Diaphragm", "applies_to": "diaphragm",
+      "properties": [
+        {"name": "SupportCondition", "type": "IfcLabel", "target": "diaphragm.support_condition"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "diaphragm",
+      "properties": [
+        {"name": "AssemblyPlace", "type": "IfcLabel", "value": "SITE", "enumeration": {"name": "PEnum_AssemblyPlace", "values": ["FACTORY", "OFFSITE", "SITE", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "CastingMethod", "type": "IfcLabel", "value": "INSITU", "enumeration": {"name": "PEnum_ConcreteCastingMethod", "values": ["INSITU", "MIXED", "PRECAST", "PRINTED", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "StrengthClass", "type": "IfcLabel", "target": "diaphragm.strength_class"}
+      ]
+    },
+    {
+      "name": "usBrPset_Common", "applies_to": "barrier",
+      "properties": [
+        {"name": "Status", "type": "IfcLabel", "value": "NEW", "enumeration": {"name": "usBrPEnum_ElementStatus", "values": ["NEW", "EXISTING - REMAIN", "EXISTING - REMOVE", "TEMPORARY", "OTHER"]}, "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Status"},
+        {"name": "AssociatedStandard", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/AssociatedStandard"},
+        {"name": "Note", "type": "IfcText", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/Note"},
+        {"name": "SNBIElementNumber", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/SNBIElementNumber"},
+        {"name": "WorkingDrawingApproval", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/WorkingDrawingApproval"}
+      ]
+    },
+    {
+      "name": "usBrPset_PayItemQuantities", "applies_to": "barrier",
+      "properties": [
+        {"name": "PayItemReference", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayItemReference"},
+        {"name": "PayQuantity", "type": "IfcReal", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/PayQuantity"},
+        {"name": "UnitOfMeasure", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/UnitOfMeasure"}
+      ]
+    },
+    {
+      "name": "usBrPset_MASH", "applies_to": "barrier", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBrPset_MASH",
+      "properties": [
+        {"name": "MASHTestingLevel", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/MASHTestingLevel"},
+        {"name": "GuardrailType", "type": "IfcLabel", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/GuardrailType"},
+        {"name": "BarrierType", "type": "IfcLabel", "target": "barrier.type", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarrierType"},
+        {"name": "BarrierHeight", "type": "IfcPositiveLengthMeasure", "target": "barrier.height", "uri": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/prop/BarrierHeight"}
+      ]
+    },
+    {
+      "name": "Pset_ConcreteElementGeneral", "applies_to": "barrier",
+      "properties": [
+        {"name": "AssemblyPlace", "type": "IfcLabel", "value": "SITE", "enumeration": {"name": "PEnum_AssemblyPlace", "values": ["FACTORY", "OFFSITE", "SITE", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "CastingMethod", "type": "IfcLabel", "value": "INSITU", "enumeration": {"name": "PEnum_ConcreteCastingMethod", "values": ["INSITU", "MIXED", "PRECAST", "PRINTED", "OTHER", "UNKNOWN", "UNSET"]}},
+        {"name": "StrengthClass", "type": "IfcLabel", "target": "barrier.strength_class"}
+      ]
+    }
+  ],
+  "quantity_sets": [
+    {
+      "name": "Qto_BeamBaseQuantities", "applies_to": "girder", "condition": "quantities", "method": "BaseQuantities",
+      "quantities": [
+        {"name": "Length", "type": "IfcQuantityLength", "target": "girder.length", "import": false},
+        {"name": "CrossSectionArea", "type": "IfcQuantityArea", "target": "girder.cross_section_area", "import": false},
+        {"name": "OuterSurfaceArea", "type": "IfcQuantityArea", "target": "girder.outer_surface_area", "import": false},
+        {"name": "GrossWeight", "type": "IfcQuantityWeight", "target": "girder.gross_weight", "import": false}
+      ]
+    },
+    {
+      "name": "Qto_SlabBaseQuantities", "applies_to": "deck", "method": "BaseQuantities",
+      "quantities": [
+        {"name": "Length", "type": "IfcQuantityLength", "target": "deck.length", "import": false},
+        {"name": "Depth", "type": "IfcQuantityLength", "target": "deck.depth", "import": false},
+        {"name": "Perimeter", "type": "IfcQuantityLength", "target": "deck.perimeter", "import": false},
+        {"name": "GrossArea", "type": "IfcQuantityArea", "target": "deck.gross_area", "import": false}
+      ]
+    },
+    {
+      "name": "Qto_BeamBaseQuantities", "applies_to": "diaphragm", "condition": "quantities", "method": "BaseQuantities",
+      "quantities": [
+        {"name": "Length", "type": "IfcQuantityLength", "target": "diaphragm.length", "import": false},
+        {"name": "CrossSectionArea", "type": "IfcQuantityArea", "target": "diaphragm.cross_section_area", "import": false},
+        {"name": "NetVolume", "type": "IfcQuantityVolume", "target": "diaphragm.net_volume", "import": false},
+        {"name": "NetWeight", "type": "IfcQuantityWeight", "target": "diaphragm.net_weight", "import": false}
+      ]
+    }
+  ],
+  "classifications": [
+    {"applies_to": "project", "system": "usBridge", "identification": "usBridge_BridgeProject", "name": "BridgeProject", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_BridgeProject"},
+    {"applies_to": "site", "system": "usBridge", "identification": "usBridge_BridgeSite", "name": "BridgeSite", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_BridgeSite"},
+    {"applies_to": "bridge", "system": "usBridge", "identification": "usBridge_GirderBridge", "name": "GirderBridge", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_GirderBridge"},
+    {"applies_to": "superstructure", "system": "usBridge", "identification": "usBridge_BridgeSuperstructure", "name": "BridgeSuperstructure", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_BridgeSuperstructure"},
+    {"applies_to": "substructure", "system": "usBridge", "identification": "usBridge_BridgeSubstructure", "name": "BridgeSubstructure", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_BridgeSubstructure"},
+    {"applies_to": "deck_part", "system": "usBridge", "identification": "usBridge_Deck", "name": "Deck", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Deck"},
+    {"applies_to": "pier", "system": "usBridge", "identification": "usBridge_Pier", "name": "Pier", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Pier"},
+    {"applies_to": "abutment", "system": "usBridge", "identification": "usBridge_Abutment", "name": "Abutment", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Abutment"},
+    {"applies_to": "foundation", "system": "usBridge", "identification": "usBridge_Foundation", "name": "Foundation", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Foundation"},
+    {"applies_to": "girder", "system": "usBridge", "identification": "usBridge_GirderPrecastConcrete", "name": "GirderPrecastConcrete", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_GirderPrecastConcrete"},
+    {"applies_to": "girder_assembly", "system": "usBridge", "identification": "usBridge_Girder", "name": "Girder", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Girder"},
+    {"applies_to": "tendon", "system": "usBridge", "identification": "usBridge_Tendon", "name": "Tendon", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Tendon"},
+    {"applies_to": "tendon_bundle", "system": "usBridge", "identification": "usBridge_TendonBundle", "name": "TendonBundle", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_TendonBundle"},
+    {"applies_to": "rebar", "system": "usBridge", "identification": "usBridge_ReinforcingBar", "name": "ReinforcingBar", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_ReinforcingBar"},
+    {"applies_to": "reinforcement_cage", "system": "usBridge", "identification": "usBridge_ReinforcementCage", "name": "ReinforcementCage", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_ReinforcementCage"},
+    {"applies_to": "deck", "system": "usBridge", "identification": "usBridge_DeckSlab", "name": "DeckSlab", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_DeckSlab"},
+    {"applies_to": "bearing", "system": "usBridge", "identification": "usBridge_Bearing", "name": "Bearing", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Bearing"},
+    {"applies_to": "diaphragm", "system": "usBridge", "identification": "usBridge_DiaphragmConcrete", "name": "DiaphragmConcrete", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_DiaphragmConcrete"},
+    {"applies_to": "barrier", "system": "usBridge", "identification": "usBridge_Barrier", "name": "Barrier", "location": "https://identifier.buildingsmart.org/uri/usTransportation/usBridge/1/class/usBridge_Barrier"}
+  ]
+}
