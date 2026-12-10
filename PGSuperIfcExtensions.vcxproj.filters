@@ -466,6 +466,7 @@
     <None Include="Schema\ids.xsd">
       <Filter>IDS Schema</Filter>
     </None>
+    <None Include="IfcExtensionSdk.props" />
   </ItemGroup>
   <ItemGroup>
     <CXX_Tree_Mapping_Rule Include="Schema\ids-binding.xsd">
