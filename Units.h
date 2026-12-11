@@ -22,6 +22,7 @@
 #pragma once
 #include <EAF\EAFDisplayUnits.h>
 #include <CoordGeom\Angle.h>
+#include "Utf8.h"
 
 template <typename Schema>
 typename Schema::IfcConversionBasedUnit FindUnitByName(hierarchy_helper<Schema>& file, const std::string& name)
@@ -107,8 +108,7 @@ namespace units_detail
 template <typename Schema, typename UnitOfMeasure>
 typename Schema::IfcNamedUnit GetPGSuperUnit(hierarchy_helper<Schema>& file, typename Schema::IfcUnitEnum::Value unit_type, const UnitOfMeasure& unit)
 {
-   const auto& unit_tag = unit.UnitTag();
-   std::string tag(unit_tag.begin(), unit_tag.end()); // WBFL tags are ASCII
+   std::string tag = ToUtf8(unit.UnitTag());
    auto name = units_detail::GetIfcUnitName<Schema>(tag);
 
    if (name.conversion_name.empty())

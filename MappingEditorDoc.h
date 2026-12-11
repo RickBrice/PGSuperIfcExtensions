@@ -49,8 +49,7 @@
 #include <string>
 
 // UTF-8 (the table's text) <-> the UI's text
-CString Utf8ToCString(const std::string& text);
-std::string CStringToUtf8(const CString& text);
+#include "Utf8.h"
 
 // Table > Generate from IDS: the IDS, the binding file, and whether the table extends the standard table
 class CMappingFromIdsDlg : public CDialog

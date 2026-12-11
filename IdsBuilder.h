@@ -32,6 +32,7 @@
 #include <xercesc/util/PlatformUtils.hpp>
 #include <xercesc/util/XMLString.hpp>
 
+#include "Utf8.h"
 #include <atlconv.h>
 #include <ctime>
 #include <optional>
@@ -43,15 +44,6 @@ namespace ids_builder
    inline const char* const IDS_NAMESPACE = "http://standards.buildingsmart.org/IDS";
    inline const char* const IDS_SCHEMA_LOCATION = "http://standards.buildingsmart.org/IDS/1.0/ids.xsd";
    inline const char* const XS_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
-
-   inline std::string ToUtf8(LPCTSTR s)
-   {
-      if (s == nullptr) return std::string();
-      CW2A conv(s, CP_UTF8);
-      return std::string((LPCSTR)conv);
-   }
-
-   inline std::string ToUtf8(const CString& s) { return ToUtf8((LPCTSTR)s); }
 
    inline xml_schema::date Today()
    {

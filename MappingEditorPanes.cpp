@@ -266,7 +266,7 @@ void CTablePane::UpdateInfo()
 void CTablePane::OnNameChanged()
 {
    auto& table = m_pDoc->GetTable();
-   auto name = CStringToUtf8(GetText(this, IDC_TABLE_NAME).Trim());
+   auto name = ToUtf8(GetText(this, IDC_TABLE_NAME).Trim());
    if (string_value(table, "name") != name)
    {
       table["name"] = name;
@@ -279,7 +279,7 @@ void CTablePane::OnCommentChanged()
    CString text = GetText(this, IDC_TABLE_COMMENT);
    text.Replace(_T("\r\n"), _T("\n"));
    text.Trim();
-   if (set_or_erase(m_pDoc->GetTable(), "comment", CStringToUtf8(text)))
+   if (set_or_erase(m_pDoc->GetTable(), "comment", ToUtf8(text)))
       m_pDoc->TableChanged(false);
 }
 
@@ -323,7 +323,7 @@ void CTablePane::SetExtends(CString strExtends)
    if (strExtends == NO_BASE_TABLE)
       strExtends.Empty();
 
-   if (set_or_erase(m_pDoc->GetTable(), "extends", CStringToUtf8(strExtends)))
+   if (set_or_erase(m_pDoc->GetTable(), "extends", ToUtf8(strExtends)))
    {
       CWaitCursor wait;
       m_pDoc->LoadBaseTable();
@@ -436,11 +436,11 @@ void CSelectorPane::OnFieldChanged()
    auto& selector = table["elements"][m_Role];
    ordered_json before = selector;
 
-   selector["entity"] = CStringToUtf8(GetText(this, IDC_SELECTOR_ENTITY).Trim());
+   selector["entity"] = ToUtf8(GetText(this, IDC_SELECTOR_ENTITY).Trim());
    CString strPredefined = GetText(this, IDC_SELECTOR_PREDEFINED).Trim();
    strPredefined.MakeUpper();
-   set_or_erase(selector, "predefined_type", CStringToUtf8(strPredefined));
-   set_or_erase(selector, "classification", CStringToUtf8(GetText(this, IDC_SELECTOR_CLASSIFICATION).Trim()));
+   set_or_erase(selector, "predefined_type", ToUtf8(strPredefined));
+   set_or_erase(selector, "classification", ToUtf8(GetText(this, IDC_SELECTOR_CLASSIFICATION).Trim()));
 
    // Name=Value lines
    ordered_json attributes = ordered_json::object();
@@ -452,7 +452,7 @@ void CSelectorPane::OnFieldChanged()
       line.Trim();
       int eq = line.Find(_T('='));
       if (0 < eq)
-         attributes[CStringToUtf8(line.Left(eq).Trim())] = CStringToUtf8(line.Mid(eq + 1).Trim());
+         attributes[ToUtf8(line.Left(eq).Trim())] = ToUtf8(line.Mid(eq + 1).Trim());
       if (pos == -1)
          break;
       line = strAttributes.Tokenize(_T("\r\n"), pos);
@@ -935,10 +935,10 @@ void CLocationDlg::OnOK()
          AfxMessageBox(_T("Enter the property set and the property."), MB_OK | MB_ICONEXCLAMATION);
          return;
       }
-      loc["property"] = { { "pset", CStringToUtf8(strPset) }, { "name", CStringToUtf8(strName) } };
+      loc["property"] = { { "pset", ToUtf8(strPset) }, { "name", ToUtf8(strName) } };
       int on = ((CComboBox*)GetDlgItem(IDC_LOC_ON))->GetCurSel();
       if (0 < on)
-         loc["on"] = CStringToUtf8(ON_VALUES[on]);
+         loc["on"] = ToUtf8(ON_VALUES[on]);
    }
    else if (kind == IDC_LOC_ATTRIBUTE || kind == IDC_LOC_TYPE_ATTRIBUTE)
    {
@@ -947,13 +947,13 @@ void CLocationDlg::OnOK()
          AfxMessageBox(_T("Enter the attribute."), MB_OK | MB_ICONEXCLAMATION);
          return;
       }
-      loc[kind == IDC_LOC_ATTRIBUTE ? "attribute" : "type_attribute"] = CStringToUtf8(strName);
+      loc[kind == IDC_LOC_ATTRIBUTE ? "attribute" : "type_attribute"] = ToUtf8(strName);
    }
    else
    {
       ordered_json classification = ordered_json::object();
-      set_or_erase(classification, "system", CStringToUtf8(GetText(this, IDC_LOC_SYSTEM).Trim()));
-      set_or_erase(classification, "identification", CStringToUtf8(GetText(this, IDC_LOC_IDENTIFICATION).Trim()));
+      set_or_erase(classification, "system", ToUtf8(GetText(this, IDC_LOC_SYSTEM).Trim()));
+      set_or_erase(classification, "identification", ToUtf8(GetText(this, IDC_LOC_IDENTIFICATION).Trim()));
       loc["classification"] = classification;
       if (((CComboBox*)GetDlgItem(IDC_LOC_FIELD))->GetCurSel() == 1)
          loc["field"] = "Identification";
@@ -963,12 +963,12 @@ void CLocationDlg::OnOK()
    CComboBox* pUnit = (CComboBox*)GetDlgItem(IDC_LOC_UNIT);
    if (pUnit->GetCurSel() != CB_ERR)
       pUnit->GetLBText(pUnit->GetCurSel(), strUnit);
-   set_or_erase(loc, "unit", strUnit == NO_UNIT ? std::string() : CStringToUtf8(strUnit));
+   set_or_erase(loc, "unit", strUnit == NO_UNIT ? std::string() : ToUtf8(strUnit));
 
    int parse = ((CComboBox*)GetDlgItem(IDC_LOC_PARSE))->GetCurSel();
    if (parse == 1 || parse == 2)
    {
-      loc["parse"] = CStringToUtf8(PARSE_VALUES[parse]);
+      loc["parse"] = ToUtf8(PARSE_VALUES[parse]);
    }
    else if (parse == 3)
    {
@@ -980,7 +980,7 @@ void CLocationDlg::OnOK()
       }
       BOOL bGroup;
       UINT group = GetDlgItemInt(IDC_LOC_GROUP, &bGroup, FALSE);
-      loc["parse"] = { { "regex", CStringToUtf8(strRegex) }, { "group", bGroup ? group : 1 } };
+      loc["parse"] = { { "regex", ToUtf8(strRegex) }, { "group", bGroup ? group : 1 } };
    }
    else
    {
@@ -997,7 +997,7 @@ void CLocationDlg::OnOK()
    ordered_json types = ordered_json::array();
    int pos = 0;
    for (CString type = strTypes.Tokenize(_T(", "), pos); !type.IsEmpty(); type = strTypes.Tokenize(_T(", "), pos))
-      types.push_back(CStringToUtf8(type.MakeUpper()));
+      types.push_back(ToUtf8(type.MakeUpper()));
    if (types.empty())
       loc.erase("value_types");
    else
@@ -1016,7 +1016,7 @@ void CLocationDlg::OnOK()
             AfxMessageBox(_T("Each map line is: model value = target value\n\n") + line, MB_OK | MB_ICONEXCLAMATION);
             return;
          }
-         std::string key = CStringToUtf8(line.Left(eq).Trim());
+         std::string key = ToUtf8(line.Left(eq).Trim());
          CString value = line.Mid(eq + 1).Trim();
          if (m_Target.kind == ValueKind::Boolean)
          {
@@ -1032,7 +1032,7 @@ void CLocationDlg::OnOK()
          }
          else
          {
-            map[key] = CStringToUtf8(value);
+            map[key] = ToUtf8(value);
          }
       }
       if (map.empty())
@@ -1041,7 +1041,7 @@ void CLocationDlg::OnOK()
          loc["map"] = map;
    }
 
-   set_or_erase(loc, "comment", CStringToUtf8(GetText(this, IDC_LOC_COMMENT).Trim()));
+   set_or_erase(loc, "comment", ToUtf8(GetText(this, IDC_LOC_COMMENT).Trim()));
 
    m_Location = loc;
    CDialog::OnOK();

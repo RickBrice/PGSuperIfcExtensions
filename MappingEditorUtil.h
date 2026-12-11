@@ -147,7 +147,7 @@ namespace mapping_editor
          {
             CString text;
             pList->GetText(i, text);
-            roles.push_back(CStringToUtf8(text));
+            roles.push_back(ToUtf8(text));
          }
       }
       return roles.size() == 1 ? roles[0] : roles;

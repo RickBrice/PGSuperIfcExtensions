@@ -43,16 +43,6 @@
 #include <fstream>
 #include <sstream>
 
-CString Utf8ToCString(const std::string& text)
-{
-   return CString(CA2W(text.c_str(), CP_UTF8));
-}
-
-std::string CStringToUtf8(const CString& text)
-{
-   return std::string(CW2A(text, CP_UTF8));
-}
-
 /////////////////////////////////////////////////////////////////////////////
 // CMappingFromIdsDlg
 
@@ -567,7 +557,7 @@ void CMappingEditorDoc::OnWriteIds()
       if (!ids)
          throw std::runtime_error("The IDS file can't be written.");
       WriteTableAsIds(*pTable, ids, notes);
-      os << "IDS written: " << CStringToUtf8(dlg.GetPathName()) << std::endl;
+      os << "IDS written: " << ToUtf8(dlg.GetPathName()) << std::endl;
       for (const auto& note : notes)
          os << std::endl << "Note: " << note;
    }
@@ -617,9 +607,9 @@ void CMappingEditorDoc::OnGenerateFromIds()
       UpdateAllViews(nullptr, HINT_STRUCTURE);
       SelectNode(MappingNode{ MappingNode::Kind::Table, "" });
 
-      os << "Table generated from " << CStringToUtf8(dlg.m_strIds);
+      os << "Table generated from " << ToUtf8(dlg.m_strIds);
       if (!dlg.m_strBinding.IsEmpty())
-         os << " with the binding file " << CStringToUtf8(dlg.m_strBinding);
+         os << " with the binding file " << ToUtf8(dlg.m_strBinding);
       os << "." << std::endl << result.bound << " property facets with a target, " << result.unbound << " without." << std::endl;
       for (const auto& line : result.report)
          os << std::endl << line;

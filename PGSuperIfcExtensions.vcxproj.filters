@@ -288,6 +288,9 @@
     <ClInclude Include="MappingEditorUtil.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Utf8.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="MappingEditorPanes.h">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -816,24 +816,24 @@ void CSetPane::OnFieldChanged()
       return;
 
    ordered_json before = set;
-   set["name"] = CStringToUtf8(GetText(this, IDC_SET_NAME).Trim());
+   set["name"] = ToUtf8(GetText(this, IDC_SET_NAME).Trim());
    if (m_bQuantities)
    {
-      set_or_erase(set, "method", CStringToUtf8(GetText(this, IDC_SET_METHOD).Trim()));
+      set_or_erase(set, "method", ToUtf8(GetText(this, IDC_SET_METHOD).Trim()));
    }
    else
    {
       CString attach = combo_text(this, IDC_SET_ATTACH);
-      set_or_erase(set, "attach", attach == _T("occurrence") ? std::string() : CStringToUtf8(attach));
+      set_or_erase(set, "attach", attach == _T("occurrence") ? std::string() : ToUtf8(attach));
       if (IsDlgButtonChecked(IDC_SET_SHARED) == BST_CHECKED)
          set["shared"] = true;
       else
          set.erase("shared");
    }
    CString condition = combo_text(this, IDC_SET_CONDITION);
-   set_or_erase(set, "condition", condition == _T("classify") ? std::string() : CStringToUtf8(condition));
-   set_or_erase(set, "uri", CStringToUtf8(GetText(this, IDC_SET_URI).Trim()));
-   set_or_erase(set, "comment", CStringToUtf8(GetText(this, IDC_SET_COMMENT).Trim()));
+   set_or_erase(set, "condition", condition == _T("classify") ? std::string() : ToUtf8(condition));
+   set_or_erase(set, "uri", ToUtf8(GetText(this, IDC_SET_URI).Trim()));
+   set_or_erase(set, "comment", ToUtf8(GetText(this, IDC_SET_COMMENT).Trim()));
 
    if (set != before)
       m_pDoc->TableChanged(true); // the name and attach show in the tree
@@ -1025,8 +1025,8 @@ void CPropertyDlg::OnOK()
       AfxMessageBox(_T("Enter the name and the type."), MB_OK | MB_ICONEXCLAMATION);
       return;
    }
-   p["name"] = CStringToUtf8(strName);
-   p["type"] = CStringToUtf8(strType);
+   p["name"] = ToUtf8(strName);
+   p["type"] = ToUtf8(strType);
 
    int binding = GetCheckedRadioButton(IDC_PROP_NONE, IDC_PROP_BIND_VALUE);
    if (binding == IDC_PROP_BIND_TARGET)
@@ -1037,7 +1037,7 @@ void CPropertyDlg::OnOK()
          AfxMessageBox(_T("Choose the target."), MB_OK | MB_ICONEXCLAMATION);
          return;
       }
-      p["target"] = CStringToUtf8(strTarget);
+      p["target"] = ToUtf8(strTarget);
       bool bImport = IsDlgButtonChecked(IDC_PROP_IMPORT) == BST_CHECKED;
       if (bImport == m_bQuantity) // the default is import for properties, not for quantities
          p["import"] = bImport;
@@ -1076,13 +1076,13 @@ void CPropertyDlg::OnOK()
       }
       else
       {
-         p["value"] = CStringToUtf8(strValue);
+         p["value"] = ToUtf8(strValue);
       }
    }
 
    if (!m_bQuantity)
    {
-      set_or_erase(p, "uri", CStringToUtf8(GetText(this, IDC_PROP_URI).Trim()));
+      set_or_erase(p, "uri", ToUtf8(GetText(this, IDC_PROP_URI).Trim()));
       CString strEnum = GetText(this, IDC_PROP_ENUM_NAME).Trim();
       auto lines = GetLines(this, IDC_PROP_ENUM_VALUES);
       if (strEnum.IsEmpty() != lines.empty())
@@ -1098,11 +1098,11 @@ void CPropertyDlg::OnOK()
       {
          ordered_json values = ordered_json::array();
          for (const auto& line : lines)
-            values.push_back(CStringToUtf8(line));
-         p["enumeration"] = { { "name", CStringToUtf8(strEnum) }, { "values", values } };
+            values.push_back(ToUtf8(line));
+         p["enumeration"] = { { "name", ToUtf8(strEnum) }, { "values", values } };
       }
    }
-   set_or_erase(p, "comment", CStringToUtf8(GetText(this, IDC_PROP_COMMENT).Trim()));
+   set_or_erase(p, "comment", ToUtf8(GetText(this, IDC_PROP_COMMENT).Trim()));
 
    m_Property = p;
    CDialog::OnOK();
@@ -1138,12 +1138,12 @@ void CSystemPane::OnFieldChanged()
 {
    auto& system = m_pDoc->GetTable()["classification_systems"][m_Index];
    ordered_json before = system;
-   system["name"] = CStringToUtf8(GetText(this, IDC_SYS_NAME).Trim());
-   set_or_erase(system, "source", CStringToUtf8(GetText(this, IDC_SYS_SOURCE).Trim()));
-   set_or_erase(system, "edition", CStringToUtf8(GetText(this, IDC_SYS_EDITION).Trim()));
-   set_or_erase(system, "edition_date", CStringToUtf8(GetText(this, IDC_SYS_DATE).Trim()));
-   set_or_erase(system, "specification", CStringToUtf8(GetText(this, IDC_SYS_SPEC).Trim()));
-   set_or_erase(system, "comment", CStringToUtf8(GetText(this, IDC_SYS_COMMENT).Trim()));
+   system["name"] = ToUtf8(GetText(this, IDC_SYS_NAME).Trim());
+   set_or_erase(system, "source", ToUtf8(GetText(this, IDC_SYS_SOURCE).Trim()));
+   set_or_erase(system, "edition", ToUtf8(GetText(this, IDC_SYS_EDITION).Trim()));
+   set_or_erase(system, "edition_date", ToUtf8(GetText(this, IDC_SYS_DATE).Trim()));
+   set_or_erase(system, "specification", ToUtf8(GetText(this, IDC_SYS_SPEC).Trim()));
+   set_or_erase(system, "comment", ToUtf8(GetText(this, IDC_SYS_COMMENT).Trim()));
    if (system != before)
       m_pDoc->TableChanged(true);
 }
@@ -1208,12 +1208,12 @@ void CClassificationPane::OnFieldChanged()
 
    ordered_json before = c;
    CString condition = combo_text(this, IDC_CLS_CONDITION);
-   set_or_erase(c, "condition", condition == _T("classify") ? std::string() : CStringToUtf8(condition));
-   c["system"] = CStringToUtf8(combo_text(this, IDC_CLS_SYSTEM));
-   c["identification"] = CStringToUtf8(GetText(this, IDC_CLS_IDENTIFICATION).Trim());
-   set_or_erase(c, "name", CStringToUtf8(GetText(this, IDC_CLS_NAME).Trim()));
-   set_or_erase(c, "location", CStringToUtf8(GetText(this, IDC_CLS_LOCATION).Trim()));
-   set_or_erase(c, "comment", CStringToUtf8(GetText(this, IDC_CLS_COMMENT).Trim()));
+   set_or_erase(c, "condition", condition == _T("classify") ? std::string() : ToUtf8(condition));
+   c["system"] = ToUtf8(combo_text(this, IDC_CLS_SYSTEM));
+   c["identification"] = ToUtf8(GetText(this, IDC_CLS_IDENTIFICATION).Trim());
+   set_or_erase(c, "name", ToUtf8(GetText(this, IDC_CLS_NAME).Trim()));
+   set_or_erase(c, "location", ToUtf8(GetText(this, IDC_CLS_LOCATION).Trim()));
+   set_or_erase(c, "comment", ToUtf8(GetText(this, IDC_CLS_COMMENT).Trim()));
    if (c != before)
       m_pDoc->TableChanged(true); // the identification shows in the tree
 }
