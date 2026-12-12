@@ -127,17 +127,17 @@ IfcBuildResult CIfcExtensionAgent::BuildModel(const IfcExport::BuildOptions& opt
       auto profile = extension ? CExportProfile::Extension(*extension) : CExportProfile::Standard();
       result.bSucceeded = exporter.BuildModel(m_pBroker, build_options, strFilePath, profile);
    }
+   catch (const WBFL::System::XBase& e)
+   {
+      // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
+      result.bSucceeded = false;
+      result.error = CT2A(e.GetErrorMessage().c_str());
+   }
    catch (const std::exception& e)
    {
       // e.g. the mapping table or the extension can't be used, or one of the extension's hooks failed. The message says what to do
       result.bSucceeded = false;
       result.error = e.what();
-   }
-   catch (const WBFL::System::XBase& e)
-   {
-      // a WBFL exception from PGSuper (they don't derive from std::exception)
-      result.bSucceeded = false;
-      result.error = CT2A(e.GetErrorMessage().c_str());
    }
    result.table_files = exporter.GetMappingTableFiles();
    result.log = exporter.GetExtensionLog();
@@ -551,14 +551,14 @@ void CIfcExtensionAgent::ExportFromCommandLine(const CIfcCommandLineInfo& ifcCmd
       {
          bResult = exporter.BuildModel(EAFGetBroker(), options, ifcCmdInfo.m_strIfcFile, profile);
       }
+      catch (const WBFL::System::XBase& e)
+      {
+         // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
+         strError = e.GetErrorMessage().c_str();
+      }
       catch (const std::exception& e)
       {
          strError = e.what();
-      }
-      catch (const WBFL::System::XBase& e)
-      {
-         // a WBFL exception from PGSuper (they don't derive from std::exception)
-         strError = e.GetErrorMessage().c_str();
       }
    }
 
@@ -587,13 +587,13 @@ void CIfcExtensionAgent::ExportFromCommandLine(const CIfcCommandLineInfo& ifcCmd
          }
          bIdsResult = CIdsExporter().BuildSpecification(EAFGetBroker(), ids_options, ifcCmdInfo.m_strIdsFile);
       }
-      catch (const std::exception& e)
-      {
-         strIdsError = e.what();
-      }
       catch (const WBFL::System::XBase& e)
       {
          strIdsError = e.GetErrorMessage().c_str();
+      }
+      catch (const std::exception& e)
+      {
+         strIdsError = e.what();
       }
    }
 

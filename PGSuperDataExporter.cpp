@@ -168,15 +168,15 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
    {
       bIfcResult = ifc_builder.BuildModel(pBroker, ifc_options, ifc_path, CExportProfile::Standard());
    }
+   catch (const WBFL::System::XBase& e)
+   {
+      // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
+      strError = e.GetErrorMessage().c_str();
+   }
    catch (const std::exception& e)
    {
       // e.g. the mapping table can't be used (CIfcMappingTableException). The message says what to do
       strError = e.what();
-   }
-   catch (const WBFL::System::XBase& e)
-   {
-      // a WBFL exception from PGSuper (they don't derive from std::exception)
-      strError = e.GetErrorMessage().c_str();
    }
 
    // the project remembers the table, so its next export defaults to it
@@ -253,13 +253,13 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
       {
          bIdsResult = ids_builder.BuildSpecification(pBroker, ids_options, ids_path);
       }
-      catch (const std::exception& e)
-      {
-         strIdsError = e.what(); // e.g. the mapping table can't be used
-      }
       catch (const WBFL::System::XBase& e)
       {
          strIdsError = e.GetErrorMessage().c_str();
+      }
+      catch (const std::exception& e)
+      {
+         strIdsError = e.what(); // e.g. the mapping table can't be used
       }
 
       CString idsMsg;
