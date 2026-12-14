@@ -267,17 +267,17 @@ void CIfcExtensionAgent::CreateMenus()
    GET_IFACE(IEAFMainMenu,pMainMenu);
    auto pMenu = pMainMenu->GetMainMenu();
 
-   UINT editPos = pMenu->FindMenuItem(_T("Edit"));
+   int editPos = pMenu->FindMenuItem(_T("Edit"));
    m_pEditMenu = pMenu->GetSubMenu(editPos);
 
-   UINT alignmentPos = m_pEditMenu->FindMenuItem(_T("Alignment..."));
+   int alignmentPos = m_pEditMenu->FindMenuItem(_T("Alignment..."));
 
    auto callback = std::dynamic_pointer_cast<WBFL::EAF::ICommandCallback>(shared_from_this());
    m_pEditMenu->InsertMenu(alignmentPos, ID_EDIT_GEOREFERENCING, _T("&Georeferencing..."), callback);
    m_pEditMenu->SetMenuItemBitmaps(ID_EDIT_GEOREFERENCING, MF_BYCOMMAND, &m_bmpMenu, nullptr, callback);
 
    // View > IFC Import Log, at the end of the View menu
-   UINT viewPos = pMenu->FindMenuItem(_T("View"));
+   int viewPos = pMenu->FindMenuItem(_T("View"));
    if (viewPos != (UINT)-1)
    {
       m_pViewMenu = pMenu->GetSubMenu(viewPos);
