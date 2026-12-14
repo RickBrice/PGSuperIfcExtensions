@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <System\Logger.h>
 #include "MapConversion.h"
 #include <EAF\EAFApp.h>
 
@@ -25,12 +26,12 @@ double get_map_unit_to_meters(PJ_CONTEXT* C, const char* projected_epsg)
 
    PJ* crs = proj_create(C, projected_epsg);
    if (crs == nullptr) {
-      WATCH(_T("Failed to create CRS: ") << proj_context_errno_string(C,proj_context_errno(C)));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to create CRS: {}"), (LPCTSTR)CString(proj_context_errno_string(C, proj_context_errno(C))));
       return 1.0;
    }
    PJ* cs = proj_crs_get_coordinate_system(C, crs);
    if (cs == nullptr) {
-      WATCH(_T("Failed to get coordinate system"));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to get coordinate system"));
       proj_destroy(crs);
       return 1.0;
    }
@@ -38,7 +39,7 @@ double get_map_unit_to_meters(PJ_CONTEXT* C, const char* projected_epsg)
    const char* unit_name = nullptr;
    proj_cs_get_axis_info(C, cs, 0, nullptr, nullptr, nullptr,
       &unit_conv_factor, &unit_name, nullptr, nullptr);
-   WATCH(_T("Target CRS native unit: ") << (unit_name ? unit_name : "?") << _T(" (") << unit_conv_factor << _T(" m per unit)"));
+   WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Target CRS native unit: {} ({} m per unit)"), (LPCTSTR)CString(unit_name ? unit_name : "?"), unit_conv_factor);
 
    proj_destroy(cs);
    proj_destroy(crs);
@@ -70,13 +71,13 @@ std::pair<double, double> map_to_lonlat(PJ_CONTEXT* C, const char* projected_crs
 {
    PJ* P = proj_create_crs_to_crs(C, projected_crs, "EPSG:4326", nullptr);
    if (P == nullptr) {
-      WATCH(_T("Failed to create transform to EPSG:4326"));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to create transform to EPSG:4326"));
       return { 0, 0 };
    }
    PJ* norm = proj_normalize_for_visualization(C, P);
    proj_destroy(P);
    if (norm == nullptr) {
-      WATCH(_T("Failed to normalize transform"));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to normalize transform"));
       return { 0, 0 };
    }
    PJ_COORD in = proj_coord(easting, northing, 0, 0);
@@ -98,7 +99,7 @@ std::pair<double, double> lonlat_to_map(PJ_CONTEXT* C, const char* projected_crs
 {
    PJ* P = proj_create_crs_to_crs(C, "EPSG:4326", projected_crs, nullptr);
    if (P == nullptr) {
-      WATCH(_T("Failed to create transform: ") << proj_context_errno_string(C, proj_context_errno(C)));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to create transform: {}"), (LPCTSTR)CString(proj_context_errno_string(C, proj_context_errno(C))));
       return { 0, 0 };
    }
 
@@ -108,7 +109,7 @@ std::pair<double, double> lonlat_to_map(PJ_CONTEXT* C, const char* projected_crs
    PJ* norm = proj_normalize_for_visualization(C, P);
    proj_destroy(P);
    if (norm == nullptr) {
-      WATCH(_T("Failed to normalize transform"));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to normalize transform"));
       return { 0, 0 };
    }
 
@@ -122,14 +123,14 @@ std::pair<double, double> lonlat_to_map(PJ_CONTEXT* C, const char* projected_crs
 double get_grid_scale_factor(PJ_CONTEXT* C, const char* projected_epsg,  double lon_deg, double lat_deg) {
    PJ* P = proj_create(C, projected_epsg);
    if (P == nullptr) {
-      WATCH(_T("Failed to create CRS object for factors"));
+      WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Failed to create CRS object for factors"));
       return 1.0;
    }
    PJ_COORD lp = proj_coord(proj_torad(lon_deg), proj_torad(lat_deg), 0, 0);
    PJ_FACTORS factors = proj_factors(P, lp);
    proj_destroy(P);
 
-   WATCH(_T("Grid scale factor: parallel=") << factors.parallel_scale << _T(" meridional=") << factors.meridional_scale 
-      << _T(" (should closely agree - conformal projection)"));
+   WBFL_LOG(_T("PGS.Ifc"), Debug, _T("Grid scale factor: parallel={} meridional={} (should closely agree - conformal projection)"),
+      factors.parallel_scale, factors.meridional_scale);
    return factors.parallel_scale;
 }
