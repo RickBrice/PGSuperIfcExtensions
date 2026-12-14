@@ -666,7 +666,7 @@ void CreateLongitudinalRebars(hierarchy_helper<Schema>& file, std::shared_ptr<WB
          CComBSTR bar_name;
          rb->get_Name(&bar_name);
          WBFL::Materials::Rebar::Size bar_size = WBFL::LRFD::RebarPool::GetBarSize(OLE2CT(bar_name));
-         const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(pLRD->BarType, pLRD->BarGrade, bar_size);
+         const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(pLRD->BarType, pLRD->BarGrade, bar_size);
          std::string size_label(T2A(WBFL::LRFD::RebarPool::GetBarSize(bar_size).c_str()));
 
          IndexType nBars;
@@ -794,7 +794,7 @@ void CreateStirrups(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::B
    Float64 wtf = pGirder->GetTopFlangeWidth(poiStart);
 
    // G3 #5 top bars (this is a dummy bar only for WSDOT girders), normal to the girder axis
-   const auto* pG3Rebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(bar_type, bar_grade, WBFL::Materials::Rebar::Size::bs5);
+   const auto* pG3Rebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(bar_type, bar_grade, WBFL::Materials::Rebar::Size::bs5);
    Float64 g3_bar_length = wtf - 2 * cover;
    auto g3_bar = [&](Float64 scaleY)
       {
@@ -988,13 +988,13 @@ void CreateStirrups(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::B
       if (bar_size == WBFL::Materials::Rebar::Size::bsNone || spacing <= 0)
          continue; // a zone without stirrups (e.g. the girder of a new library entry, which has no reinforcement)
 
-      const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(bar_type, bar_grade, bar_size);
+      const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(bar_type, bar_grade, bar_size);
       if (!pRebar)
          continue;
 
       // confinement bars at the stirrups of the zone, if it has them
       auto confinement_size = pStirrupGeometry->GetPrimaryConfinementBarSize(segmentKey, zoneIdx);
-      const auto* pConfinementRebar = (confinement_size == WBFL::Materials::Rebar::Size::bsNone ? nullptr : WBFL::LRFD::RebarPool::GetInstance()->GetRebar(bar_type, bar_grade, confinement_size));
+      const auto* pConfinementRebar = (confinement_size == WBFL::Materials::Rebar::Size::bsNone ? nullptr : WBFL::LRFD::RebarPool::GetInstance()->FindRebar(bar_type, bar_grade, confinement_size));
       Float64 db = pRebar->GetNominalDimension();
 
       // The stirrups are at the ends of the zone's spaces, measured from the girder's start. With symmetric zones the second
@@ -1528,7 +1528,7 @@ void CreateLongitudinalRebarRepresentation(hierarchy_helper<Schema>& file, std::
    WBFL::Materials::Rebar::Type rebar_type;
    WBFL::Materials::Rebar::Grade rebar_grade;
    pMaterials->GetSegmentLongitudinalRebarMaterial(segmentKey, &rebar_type, &rebar_grade);
-   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(rebar_type, rebar_grade, WBFL::Materials::Rebar::Size::bs3);
+   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(rebar_type, rebar_grade, WBFL::Materials::Rebar::Size::bs3);
    auto rebar_material = GetRebarMaterial(file, pBroker, options, pRebar);
    
    CreateLongitudinalRebars<Schema>(file, pBroker, options, poiStart, poiEnd, rebar_material, rebar_assembly, rebar_batch);
@@ -1557,7 +1557,7 @@ void CreateStirrupRepresentation(hierarchy_helper<Schema>& file, std::shared_ptr
    WBFL::Materials::Rebar::Type rebar_type;
    WBFL::Materials::Rebar::Grade rebar_grade;
    pMaterials->GetSegmentLongitudinalRebarMaterial(segmentKey, &rebar_type, &rebar_grade);
-   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(rebar_type, rebar_grade, WBFL::Materials::Rebar::Size::bs3);
+   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(rebar_type, rebar_grade, WBFL::Materials::Rebar::Size::bs3);
    auto rebar_material = GetRebarMaterial(file, pBroker, options, pRebar);
 
    CreateStirrups<Schema>(file, pBroker, options, segmentKey, rebar_material, rebar_assembly, rebar_batch);

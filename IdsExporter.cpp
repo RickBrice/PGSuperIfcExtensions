@@ -809,7 +809,7 @@ bool CIdsExporter::BuildSpecification(std::shared_ptr<WBFL::EAF::Broker> pBroker
                   WBFL::Materials::Rebar::Type barType;
                   WBFL::Materials::Rebar::Grade barGrade;
                   pMaterials->GetSegmentLongitudinalRebarMaterial(segmentKey, &barType, &barGrade);
-                  const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(
+                  const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(
                      barType, barGrade, WBFL::Materials::Rebar::Size::bs3);
                   if (pRebar != nullptr)
                   {

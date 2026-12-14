@@ -112,13 +112,13 @@ std::optional<BarMaterial> get_bar_material(IfcSchema::IfcReinforcingBar bar)
 
 Float64 nominal_diameter(Rebar::Size size)
 {
-   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(Rebar::Type::A615, Rebar::Grade60, size);
+   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(Rebar::Type::A615, Rebar::Grade60, size);
    return pRebar ? pRebar->GetNominalDimension() : 0.0;
 }
 
 Float64 nominal_area(Rebar::Size size)
 {
-   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->GetRebar(Rebar::Type::A615, Rebar::Grade60, size);
+   const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(Rebar::Type::A615, Rebar::Grade60, size);
    return pRebar ? pRebar->GetNominalArea() : 0.0;
 }
 
@@ -128,7 +128,7 @@ std::optional<BarMaterial> most_common_material(const std::map<BarMaterial, Inde
    if (materials.empty())
       return std::nullopt;
    auto most = std::max_element(materials.begin(), materials.end(), [](const auto& a, const auto& b) {return a.second < b.second; });
-   if (!WBFL::LRFD::RebarPool::GetInstance()->GetRebar(most->first.first, most->first.second, Rebar::Size::bs5))
+   if (!WBFL::LRFD::RebarPool::GetInstance()->FindRebar(most->first.first, most->first.second, Rebar::Size::bs5))
       return std::nullopt; // not a material PGSuper has
    return most->first;
 }
