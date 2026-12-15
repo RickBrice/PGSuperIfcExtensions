@@ -2925,7 +2925,6 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
    GET_IFACE2(pBroker, IGirder, pGirder);
    GET_IFACE2(pBroker, IRoadway, pAlignment);
    GET_IFACE2(pBroker, IBridgeDescription, pIBridgeDesc);
-   GET_IFACE2(pBroker, IMaterials, pMaterials);
    const CBridgeDescription2* pBridgeDesc = pIBridgeDesc->GetBridgeDescription();
 
    Float64 startStation, startElevation, startGrade;
