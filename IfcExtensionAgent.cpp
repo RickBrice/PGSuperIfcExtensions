@@ -23,6 +23,8 @@
 // IfcExtensionAgent.cpp : Implementation of CIfcExtensionAgent
 
 #include "stdafx.h"
+#include "IfcUserError.h"
+#include "Utf8.h"
 #include "IfcExtensions.h"
 #include "IfcExtensionAgent.h"
 
@@ -127,17 +129,15 @@ IfcBuildResult CIfcExtensionAgent::BuildModel(const IfcExport::BuildOptions& opt
       auto profile = extension ? CExportProfile::Extension(*extension) : CExportProfile::Standard();
       result.bSucceeded = exporter.BuildModel(m_pBroker, build_options, strFilePath, profile);
    }
-   catch (const WBFL::System::XBase& e)
-   {
-      // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
-      result.bSucceeded = false;
-      result.error = CT2A(e.GetErrorMessage().c_str());
-   }
    catch (const std::exception& e)
    {
-      // e.g. the mapping table or the extension can't be used, or one of the extension's hooks failed. The message says what to do
+      // e.g. the mapping table or the extension can't be used, or one of the extension's hooks failed. The message
+      // says what to do. Anything FindUserMessage doesn't know is a bug, for the caller's boundary
+      auto message = FindUserMessage(e);
+      if (!message)
+         throw;
       result.bSucceeded = false;
-      result.error = e.what();
+      result.error = *message;
    }
    result.table_files = exporter.GetMappingTableFiles();
    result.log = exporter.GetExtensionLog();
@@ -169,8 +169,11 @@ IfcBuildResult CIfcExtensionAgent::WriteTableIds(const CString& strMappingTable,
    }
    catch (const std::exception& e)
    {
+      auto message = FindUserMessage(e); // anything else is a bug, for the caller's boundary
+      if (!message)
+         throw;
       result.bSucceeded = false;
-      result.error = e.what();
+      result.error = *message;
    }
    return result;
 }
@@ -210,8 +213,13 @@ WBFL::EAF::Broker::LoadResult CIfcExtensionAgent::Load(WBFL::System::IStructured
       {
          m_RoundTripRegistry.Load(pStrLoad);
       }
-      catch (const std::exception&)
+      catch (const std::exception& e)
       {
+         // the project's round trip data can't be read: the file is damaged. Anything else is a bug
+         auto message = FindUserMessage(e);
+         if (!message)
+            throw;
+         WBFL::System::Logger::Warning(*message);
          return WBFL::EAF::Broker::LoadResult::Error;
       }
    }
@@ -551,14 +559,12 @@ void CIfcExtensionAgent::ExportFromCommandLine(const CIfcCommandLineInfo& ifcCmd
       {
          bResult = exporter.BuildModel(EAFGetBroker(), options, ifcCmdInfo.m_strIfcFile, profile);
       }
-      catch (const WBFL::System::XBase& e)
-      {
-         // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
-         strError = e.GetErrorMessage().c_str();
-      }
       catch (const std::exception& e)
       {
-         strError = e.what();
+         auto message = FindUserMessage(e); // anything else is a bug, for the command-line boundary
+         if (!message)
+            throw;
+         strError = Utf8ToCString(*message);
       }
    }
 
@@ -587,13 +593,12 @@ void CIfcExtensionAgent::ExportFromCommandLine(const CIfcCommandLineInfo& ifcCmd
          }
          bIdsResult = CIdsExporter().BuildSpecification(EAFGetBroker(), ids_options, ifcCmdInfo.m_strIdsFile);
       }
-      catch (const WBFL::System::XBase& e)
-      {
-         strIdsError = e.GetErrorMessage().c_str();
-      }
       catch (const std::exception& e)
       {
-         strIdsError = e.what();
+         auto message = FindUserMessage(e); // anything else is a bug, for the command-line boundary
+         if (!message)
+            throw;
+         strIdsError = Utf8ToCString(*message);
       }
    }
 
@@ -635,7 +640,7 @@ void CIfcExtensionAgent::TableToIdsFromCommandLine(const CIfcCommandLineInfo& if
          // with the test export extension's targets and roles, through the model builder as an extension uses it
          CTestExportExtension::Mode mode;
          if (!CTestExportExtension::GetMode(ifcCmdInfo.m_strTestExtensionMode, mode))
-            throw std::runtime_error("/IfcTestExtension: \"" + std::string(CT2A(ifcCmdInfo.m_strTestExtensionMode)) + "\" isn't a test extension mode (hooks, throw, api, or fingerprint)");
+            throw CIfcUserError("/IfcTestExtension: \"" + std::string(CT2A(ifcCmdInfo.m_strTestExtensionMode)) + "\" isn't a test extension mode (hooks, throw, api, or fingerprint)");
 
          CTestExportExtension extension(mode);
          auto result = WriteTableIds(ifcCmdInfo.m_strMappingFile, ifcCmdInfo.m_strToolIdsFile, &extension);
@@ -645,7 +650,7 @@ void CIfcExtensionAgent::TableToIdsFromCommandLine(const CIfcCommandLineInfo& if
          for (const auto& line : result.log)
             log << line << std::endl;
          if (!result.bSucceeded)
-            throw std::runtime_error(result.error);
+            throw CIfcUserError(result.error);
          log << "IDS written: " << CT2A(ifcCmdInfo.m_strToolIdsFile) << std::endl;
          return;
       }
@@ -678,14 +683,14 @@ void CIfcExtensionAgent::FormatTableFromCommandLine(const CIfcCommandLineInfo& i
 
       std::ifstream in(in_path, std::ios::binary);
       if (!in)
-         throw std::runtime_error("The mapping table can't be read: " + PathToString(in_path));
+         throw CIfcUserError("The mapping table can't be read: " + PathToString(in_path));
       std::stringstream content;
       content << in.rdbuf();
       auto table = nlohmann::ordered_json::parse(content.str()); // throws with the line and column
 
       std::ofstream out(out_path, std::ios::binary);
       if (!out)
-         throw std::runtime_error("The mapping table can't be written: " + PathToString(out_path));
+         throw CIfcUserError("The mapping table can't be written: " + PathToString(out_path));
       out << FormatMappingTable(table);
 
       log << "Mapping table " << PathToString(in_path) << " written as " << PathToString(out_path) << std::endl;
@@ -712,7 +717,7 @@ void CIfcExtensionAgent::IdsToTableFromCommandLine(const CIfcCommandLineInfo& if
       {
          std::ofstream table(table_path, std::ios::binary);
          if (!table)
-            throw std::runtime_error("The mapping table can't be written: " + PathToString(table_path));
+            throw CIfcUserError("The mapping table can't be written: " + PathToString(table_path));
          table << result.table_json;
       }
 

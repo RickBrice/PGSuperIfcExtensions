@@ -20,6 +20,7 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcModelBrowser.h"
 #include "IfcTargetReader.h"
 #include "IfcTargetHints.h"
@@ -202,22 +203,22 @@ std::unique_ptr<CIfcModel> CIfcModel::Open(const std::filesystem::path& path)
 {
    std::error_code ec;
    if (!std::filesystem::exists(path, ec))
-      throw std::runtime_error("The model wasn't found: " + PathToString(path));
+      throw CIfcUserError("The model wasn't found: " + PathToString(path));
 
    auto extension = path.extension().wstring();
    std::transform(extension.begin(), extension.end(), extension.begin(), ::towlower);
    if (extension == L".zip")
-      throw std::runtime_error("The model is in a .zip file. Extract the .ifc file from it and open that.");
+      throw CIfcUserError("The model is in a .zip file. Extract the .ifc file from it and open that.");
 
    std::unique_ptr<CIfcModel> model(new CIfcModel);
    model->m_Path = path;
    model->m_pFile = std::make_unique<ifcopenshell::file>(path.string()); // IfcOpenShell takes a narrow (ANSI) path, as the importer passes it
    if (!model->m_pFile->good())
-      throw std::runtime_error("The model can't be read as an IFC file: " + PathToString(path));
+      throw CIfcUserError("The model can't be read as an IFC file: " + PathToString(path));
 
    std::string schema = model->m_pFile->schema()->name();
    if (schema != "IFC4X3_ADD2")
-      throw std::runtime_error("The model is " + schema + ". The IFC extension reads IFC 4.3 (IFC4X3_ADD2) models.");
+      throw CIfcUserError("The model is " + schema + ". The IFC extension reads IFC 4.3 (IFC4X3_ADD2) models.");
 
    CLogCapture log; // the units log the units they assume
    model->m_Units.Init(*model->m_pFile);

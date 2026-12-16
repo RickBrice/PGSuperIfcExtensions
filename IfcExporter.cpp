@@ -20,6 +20,7 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcExporter.h"
 #include "IfcAlignmentBuilder.h"
 #include "Referents.h"
@@ -4284,7 +4285,7 @@ bool CIfcExporter::BuildModel(std::shared_ptr<WBFL::EAF::Broker> pBroker, const 
    {
       std::error_code ec;
       if (std::filesystem::equivalent(std::filesystem::path(options.source_model.GetString()), std::filesystem::path(strFilePath.GetString()), ec))
-         throw std::runtime_error("The export can't replace the IFC model the project was imported from. Choose another file.");
+         throw CIfcUserError("The export can't replace the IFC model the project was imported from. Choose another file.");
    }
 
    GET_IFACE2(pBroker, IEAFProgress, pProgress);

@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcRoundTrip.h"
 
 #include <PsgLib/BridgeDescription2.h>
@@ -146,7 +147,7 @@ void CRoundTripRegistry::Save(WBFL::System::IStructuredSave* pStrSave) const
 void CRoundTripRegistry::Load(WBFL::System::IStructuredLoad* pStrLoad)
 {
    USES_CONVERSION;
-   auto fail = []() { throw std::runtime_error("The IFC round trip data of the project can't be read."); };
+   auto fail = []() { throw CIfcUserError("The IFC round trip data of the project can't be read."); };
 
    elements.clear();
    if (!pStrLoad->BeginUnit(_T("RoundTrip"))) fail();

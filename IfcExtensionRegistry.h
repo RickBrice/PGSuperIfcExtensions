@@ -37,15 +37,16 @@
 #include "IfcTargets.h"
 
 #include <deque>
+#include "IfcUserError.h"
 #include <stdexcept>
 
 class IIfcExportExtension;
 
 // An export extension can't be used, or one of its hooks failed. The message is for users
-class CIfcExtensionException : public std::runtime_error
+class CIfcExtensionException : public CIfcUserError
 {
 public:
-   using std::runtime_error::runtime_error;
+   using CIfcUserError::CIfcUserError;
 };
 
 // The element roles and targets an export extension registered

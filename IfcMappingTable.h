@@ -40,6 +40,7 @@ CLASS
 #include <map>
 #include <optional>
 #include <regex>
+#include "IfcUserError.h"
 #include <stdexcept>
 
 // How the path of a table file was chosen
@@ -209,10 +210,10 @@ struct MappingTableFile
    std::vector<ClassificationDeclaration> classifications;
 };
 
-class CIfcMappingTableException : public std::runtime_error
+class CIfcMappingTableException : public CIfcUserError
 {
 public:
-   using std::runtime_error::runtime_error;
+   using CIfcUserError::CIfcUserError;
 };
 
 class CIfcMappingTable

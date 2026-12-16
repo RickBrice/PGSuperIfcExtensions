@@ -20,6 +20,7 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "resource.h"
 #include "MappingTableChooser.h"
 
@@ -146,7 +147,10 @@ bool CMappingTableChooser::Check()
       }
       catch (const std::exception& e)
       {
-         os << e.what();
+         auto message = FindUserMessage(e); // e.g. the table can't be found or read; anything else is a bug, for the boundary
+         if (!message)
+            throw;
+         os << *message;
       }
    }
 

@@ -282,6 +282,7 @@ for %%f in (plugin parse geometry) do if exist "$(OutDir)ifcopenshell.%%f_d.dll"
     <ClCompile Include="ImportOptions.cpp" />
     <ClCompile Include="ExportOptions.cpp" />
     <ClCompile Include="IfcImporter.cpp" />
+    <ClCompile Include="IfcUserError.cpp" />
     <ClCompile Include="IfcCommandLineInfo.cpp" />
     <ClCompile Include="IfcImporterException.cpp" />
     <ClCompile Include="IfcImportUnits.cpp" />
@@ -418,6 +419,7 @@ for %%f in (plugin parse geometry) do if exist "$(OutDir)ifcopenshell.%%f_d.dll"
     <ClInclude Include="IfcModelBrowser.h" />
     <ClInclude Include="MappingEditorUtil.h" />
     <ClInclude Include="Utf8.h" />
+    <ClInclude Include="IfcUserError.h" />
     <ClInclude Include="MappingEditorPanes.h" />
     <ClInclude Include="MappingEditorViews.h" />
     <ClInclude Include="EditGeoreferencing.h" />

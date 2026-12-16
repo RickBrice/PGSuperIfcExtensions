@@ -22,6 +22,8 @@
 
 // PGSuperDataExporter.cpp : Implementation of CPGSuperDataExporter
 #include "stdafx.h"
+#include "IfcUserError.h"
+#include "Utf8.h"
 #include "IfcExtensions.h"
 #include "PGSuperDataExporter.h"
 #include "IfcExporter.h"
@@ -168,15 +170,14 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
    {
       bIfcResult = ifc_builder.BuildModel(pBroker, ifc_options, ifc_path, CExportProfile::Standard());
    }
-   catch (const WBFL::System::XBase& e)
-   {
-      // a WBFL exception from PGSuper. It derives from std::exception, so it is caught first
-      strError = e.GetErrorMessage().c_str();
-   }
    catch (const std::exception& e)
    {
-      // e.g. the mapping table can't be used (CIfcMappingTableException). The message says what to do
-      strError = e.what();
+      // e.g. the mapping table can't be used (CIfcMappingTableException). The message says what to do.
+      // Anything FindUserMessage doesn't know is a bug, for the boundary
+      auto message = FindUserMessage(e);
+      if (!message)
+         throw;
+      strError = Utf8ToCString(*message);
    }
 
    // the project remembers the table, so its next export defaults to it
@@ -186,7 +187,7 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
       {
          RememberExportTable(pBroker, *CIfcMappingTable::LoadActive(std::filesystem::path(ifc_options.mapping_file.GetString()), ifc_options.mapping_source));
       }
-      catch (const std::exception&)
+      catch (const CIfcMappingTableException&)
       {
          // the export used the table, so it can be loaded. If it changed since, the project's table is unchanged
       }
@@ -253,13 +254,12 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
       {
          bIdsResult = ids_builder.BuildSpecification(pBroker, ids_options, ids_path);
       }
-      catch (const WBFL::System::XBase& e)
-      {
-         strIdsError = e.GetErrorMessage().c_str();
-      }
       catch (const std::exception& e)
       {
-         strIdsError = e.what(); // e.g. the mapping table can't be used
+         auto message = FindUserMessage(e); // e.g. the mapping table can't be used; anything else is a bug, for the boundary
+         if (!message)
+            throw;
+         strIdsError = Utf8ToCString(*message);
       }
 
       CString idsMsg;

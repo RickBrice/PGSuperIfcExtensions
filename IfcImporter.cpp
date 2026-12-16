@@ -20,6 +20,7 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcImporter.h"
 #include "IfcImporterException.h"
 #include "IfcGeoreferencingImporter.h"
@@ -217,7 +218,7 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
     {
        std::_tostringstream os;
        os << _T("IFC import failed:\n") << e.What();
-       WBFL::System::Logger::Info(os.str().c_str());
+       WBFL::System::Logger::Error(os.str().c_str());
        hr = E_FAIL;
     }
     catch (const CIfcMappingTableException& e)
@@ -230,16 +231,12 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
     }
     catch (const std::exception& e)
     {
-       // IfcOpenShell reports errors by throwing std::exception (e.g. the geometry iterator)
-       // Don't let them escape - that terminates the application
-       std::ostringstream os;
-       os << "IFC import failed:\n" << e.what();
-       WBFL::System::Logger::Info(os.str().c_str());
-       hr = E_FAIL;
-    }
-    catch (...)
-    {
-       WBFL::System::Logger::Info(_T("IFC import failed:\nUnknown exception"));
+       // IfcOpenShell reports a model it can't read by throwing ifcopenshell::exception. Anything FindUserMessage
+       // doesn't know is a bug: it goes on to the boundary, which logs it and reports an internal error
+       auto message = FindUserMessage(e);
+       if (!message)
+          throw;
+       WBFL::System::Logger::Error("IFC import failed:\n" + *message);
        hr = E_FAIL;
     }
 

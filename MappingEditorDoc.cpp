@@ -24,6 +24,7 @@
 //
 
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "resource.h"
 #include "MappingEditorDoc.h"
 #include "MappingEditorViews.h"
@@ -285,7 +286,10 @@ void CMappingEditorDoc::LoadBaseTable()
    }
    catch (const std::exception& e)
    {
-      m_BaseError = e.what();
+      auto message = FindUserMessage(e); // the base table can't be used; anything else is a bug, for the boundary
+      if (!message)
+         throw;
+      m_BaseError = *message;
    }
 }
 
@@ -310,7 +314,10 @@ bool CMappingEditorDoc::Validate(std::string& message) const
    }
    catch (const std::exception& e)
    {
-      message = e.what();
+      auto user_message = FindUserMessage(e); // the table has problems; anything else is a bug, for the boundary
+      if (!user_message)
+         throw;
+      message = *user_message;
       return false;
    }
 }
@@ -329,7 +336,10 @@ const CIfcMappingTable* CMappingEditorDoc::GetCurrentTable(std::string& error)
       }
       catch (const std::exception& e)
       {
-         m_CurrentError = e.what();
+         auto message = FindUserMessage(e); // the table has problems; anything else is a bug, for the boundary
+         if (!message)
+            throw;
+         m_CurrentError = *message;
       }
    }
    error = m_CurrentError;
@@ -351,7 +361,10 @@ bool CMappingEditorDoc::OpenModel()
    }
    catch (const std::exception& e)
    {
-      AfxMessageBox(Utf8ToCString(e.what()), MB_OK | MB_ICONEXCLAMATION);
+      auto message = FindUserMessage(e); // the model can't be found or read; anything else is a bug, for the boundary
+      if (!message)
+         throw;
+      AfxMessageBox(Utf8ToCString(*message), MB_OK | MB_ICONEXCLAMATION);
       return false;
    }
 
@@ -434,7 +447,7 @@ BOOL CMappingEditorDoc::OpenTheDocument(LPCTSTR lpszPathName)
    {
       m_Table = nlohmann::ordered_json::parse(content.str());
    }
-   catch (const std::exception& e)
+   catch (const nlohmann::json::exception& e)
    {
       CString strMsg;
       strMsg.Format(_T("%s isn't valid JSON, so the editor can't open it. Correct it in a text editor.\n\n%s"), lpszPathName, Utf8ToCString(e.what()).GetString());
@@ -538,7 +551,10 @@ void CMappingEditorDoc::OnWriteIds()
    }
    catch (const std::exception& e)
    {
-      CMappingMessagesDlg dlg(_T("Table Has Problems"), _T("The table must be valid to write it as an IDS.\n\n") + Utf8ToCString(e.what()), EAFGetMainFrame());
+      auto message = FindUserMessage(e); // anything else is a bug, for the boundary
+      if (!message)
+         throw;
+      CMappingMessagesDlg dlg(_T("Table Has Problems"), _T("The table must be valid to write it as an IDS.\n\n") + Utf8ToCString(*message), EAFGetMainFrame());
       dlg.DoModal();
       return;
    }
@@ -555,7 +571,7 @@ void CMappingEditorDoc::OnWriteIds()
       CWaitCursor wait;
       std::ofstream ids(std::filesystem::path(dlg.GetPathName().GetString()), std::ios::binary);
       if (!ids)
-         throw std::runtime_error("The IDS file can't be written.");
+         throw CIfcUserError("The IDS file can't be written.");
       WriteTableAsIds(*pTable, ids, notes);
       os << "IDS written: " << ToUtf8(dlg.GetPathName()) << std::endl;
       for (const auto& note : notes)
@@ -563,7 +579,10 @@ void CMappingEditorDoc::OnWriteIds()
    }
    catch (const std::exception& e)
    {
-      os << "The IDS wasn't written: " << e.what();
+      auto message = FindUserMessage(e); // anything else is a bug, for the boundary
+      if (!message)
+         throw;
+      os << "The IDS wasn't written: " << *message;
    }
    CMappingMessagesDlg result(_T("General IDS"), Utf8ToCString(os.str()), EAFGetMainFrame());
    result.DoModal();
@@ -620,7 +639,10 @@ void CMappingEditorDoc::OnGenerateFromIds()
    }
    catch (const std::exception& e)
    {
-      os << "The table wasn't generated: " << e.what();
+      auto message = FindUserMessage(e); // anything else is a bug, for the boundary
+      if (!message)
+         throw;
+      os << "The table wasn't generated: " << *message;
    }
    CMappingMessagesDlg result(_T("Table Generated from IDS"), Utf8ToCString(os.str()), EAFGetMainFrame());
    result.DoModal();

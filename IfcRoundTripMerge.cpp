@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcRoundTripMerge.h"
 #include "IfcImportUnits.h"
 #include "IfcMappingTable.h"
@@ -1613,16 +1614,16 @@ RoundTripMergeResult MergeIntoSourceModel(ifcopenshell::file& exported, const If
 
    ifcopenshell::file source(source_path.string());
    if (!source.good())
-      throw std::runtime_error("The IFC model the project was imported from can't be read: " + source_path.string());
+      throw CIfcUserError("The IFC model the project was imported from can't be read: " + source_path.string());
    if (source.schema() != exported.schema())
-      throw std::runtime_error("The IFC model the project was imported from is " + source.schema()->name() + ", but the export is " + exported.schema()->name() + ".");
+      throw CIfcUserError("The IFC model the project was imported from is " + source.schema()->name() + ", but the export is " + exported.schema()->name() + ".");
 
    Merger merger(exported, source, identities, registry, table, result);
    merger.Run();
 
    std::ofstream ofs(result_path);
    if (!ofs)
-      throw std::runtime_error("The IFC file can't be written: " + result_path.string());
+      throw CIfcUserError("The IFC file can't be written: " + result_path.string());
    ofs << source;
    return result;
 }

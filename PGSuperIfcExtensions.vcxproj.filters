@@ -4,6 +4,9 @@
     <ClCompile Include="IfcImporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="IfcUserError.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="IfcCommandLineInfo.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -289,6 +292,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Utf8.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="IfcUserError.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="MappingEditorPanes.h">

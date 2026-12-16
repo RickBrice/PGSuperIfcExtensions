@@ -20,6 +20,7 @@
 // Bridge_Support@wsdot.wa.gov
 ///////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "IfcUserError.h"
 #include "IfcTableIds.h"
 #include "IfcTableFormat.h"
 #include "IdsBuilder.h"
@@ -135,7 +136,7 @@ void WriteTableAsIdsFile(const CIfcMappingTable& table, const std::filesystem::p
 {
    std::ofstream ids(ids_path, std::ios::binary);
    if (!ids)
-      throw std::runtime_error("The IDS file can't be written: " + PathToString(ids_path));
+      throw CIfcUserError("The IDS file can't be written: " + PathToString(ids_path));
    WriteTableAsIds(table, ids, notes);
 }
 
@@ -248,7 +249,7 @@ void WriteTableAsIds(const CIfcMappingTable& table, std::ostream& os, std::vecto
    {
       std::ostringstream msg;
       msg << "The IDS can't be written: " << e;
-      throw std::runtime_error(msg.str());
+      throw CIfcUserError(msg.str());
    }
 }
 
@@ -277,7 +278,7 @@ namespace
 
       std::ifstream file(path);
       if (!file)
-         throw std::runtime_error("The binding file can't be read: " + PathToString(path));
+         throw CIfcUserError("The binding file can't be read: " + PathToString(path));
 
       json j;
       try
@@ -286,7 +287,7 @@ namespace
       }
       catch (const json::parse_error& e)
       {
-         throw std::runtime_error("The binding file " + PathToString(path) + " isn't valid JSON: " + e.what());
+         throw CIfcUserError("The binding file " + PathToString(path) + " isn't valid JSON: " + e.what());
       }
 
       std::vector<std::string> errors;
@@ -341,7 +342,7 @@ namespace
          std::string message = "The binding file " + PathToString(path) + " has problems:";
          for (const auto& e : errors)
             message += "\n   " + e;
-         throw std::runtime_error(message);
+         throw CIfcUserError(message);
       }
       return binding;
    }
@@ -508,7 +509,7 @@ IdsToTableResult GenerateTableFromIds(const std::filesystem::path& ids_path, con
    {
       std::ifstream file(ids_path, std::ios::binary);
       if (!file)
-         throw std::runtime_error("The IDS can't be read: " + PathToString(ids_path));
+         throw CIfcUserError("The IDS can't be read: " + PathToString(ids_path));
       try
       {
          document = IDS::ids_(file, xml_schema::flags::dont_validate | xml_schema::flags::dont_initialize);
@@ -517,7 +518,7 @@ IdsToTableResult GenerateTableFromIds(const std::filesystem::path& ids_path, con
       {
          std::ostringstream msg;
          msg << "The IDS " << PathToString(ids_path) << " can't be read: " << e;
-         throw std::runtime_error(msg.str());
+         throw CIfcUserError(msg.str());
       }
    }
 
