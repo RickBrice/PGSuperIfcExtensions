@@ -32,10 +32,9 @@ txnEditGeoreferencing::txnEditGeoreferencing(const GeoreferencingData& oldData, 
    m_Data[1] = newData;
 }
 
-bool txnEditGeoreferencing::Execute()
+void txnEditGeoreferencing::Execute()
 {
    Execute(1);
-   return true;
 }
 
 void txnEditGeoreferencing::Undo()

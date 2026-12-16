@@ -30,7 +30,7 @@ class txnEditGeoreferencing : public WBFL::EAF::Transaction
 public:
    txnEditGeoreferencing(const GeoreferencingData& oldData, const GeoreferencingData& newData);
 
-   virtual bool Execute() override;
+   virtual void Execute() override;
    virtual void Undo() override;
    virtual std::unique_ptr<WBFL::EAF::Transaction> CreateClone() const override;
    virtual std::_tstring Name() const override;
