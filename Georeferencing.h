@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Units.h" // for GetConversionFactor<Schema>, used by ImportMapUnit below
+#include <System\Logger.h>
 
 namespace WBFL
 {

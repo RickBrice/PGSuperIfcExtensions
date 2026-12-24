@@ -22,6 +22,7 @@
 #pragma once
 
 #include <string>
+#include <System\Logger.h>
 
 #include <numbers>
 

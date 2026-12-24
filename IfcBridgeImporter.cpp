@@ -56,6 +56,7 @@
 #include <IFace/DocumentType.h>
 #include <PGSuperCatCom.h>
 #include <PGSpliceCatCom.h>
+#include <iomanip>
 
 
 

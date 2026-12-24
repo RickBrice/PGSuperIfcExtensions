@@ -22,6 +22,7 @@
 
 #include "stdafx.h"
 #include "Georeferencing.h"
+#include <System\XStructuredLoad.h>
 
 static LPCTSTR UnitName = _T("Georeferencing");
 static LPCTSTR ProjectedCRSUnitName = _T("ProjectedCRS");

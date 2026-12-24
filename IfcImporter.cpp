@@ -33,6 +33,7 @@
 #include "IfcTargetReader.h"
 
 #include <EAF/AutoProgress.h>
+#include <iostream>
 
 Float64 CIfcImporter::m_Precision = 0.001;
 CIfcImportUnits CIfcImporter::m_Units;
