@@ -59,12 +59,16 @@ void CGeoReferencingPage::DoDataExchange(CDataExchange* pDX)
    DDX_Text(pDX, IDC_VERTICAL_DATUM, m_GeoRefData.VerticalDatum);
    DDX_Text(pDX, IDC_MAP_PROJECTION, m_GeoRefData.MapProjection);
 
-   DDX_Text(pDX, IDC_EASTINGS, m_GeoRefData.Eastings);
-   DDX_Text(pDX, IDC_NORTHINGS, m_GeoRefData.Northings);
-   DDX_Text(pDX, IDC_ORTHOGONAL_HEIGHT, m_GeoRefData.OrthogonalHeight);
-   DDX_Text(pDX, IDC_XAXIS_ABSCISSA, m_GeoRefData.XAxisAbscissa);
-   DDX_Text(pDX, IDC_XAXIS_ORDINATE, m_GeoRefData.XAxisOrdinate);
-   DDX_Text(pDX, IDC_SCALE, m_GeoRefData.Scale);
+   // These can't be edited. Reading them back from the controls would round them, and they are exported exactly as they were imported
+   if (!pDX->m_bSaveAndValidate)
+   {
+      DDX_Text(pDX, IDC_EASTINGS, m_GeoRefData.Eastings);
+      DDX_Text(pDX, IDC_NORTHINGS, m_GeoRefData.Northings);
+      DDX_Text(pDX, IDC_ORTHOGONAL_HEIGHT, m_GeoRefData.OrthogonalHeight);
+      DDX_Text(pDX, IDC_XAXIS_ABSCISSA, m_GeoRefData.XAxisAbscissa);
+      DDX_Text(pDX, IDC_XAXIS_ORDINATE, m_GeoRefData.XAxisOrdinate);
+      DDX_Text(pDX, IDC_SCALE, m_GeoRefData.Scale);
+   }
 }
 
 BOOL CGeoReferencingPage::OnInitDialog()

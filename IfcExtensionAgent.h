@@ -37,6 +37,7 @@
 #include <EAF\Agent.h>
 #include <EAF\EAFUIIntegration.h>
 #include <IFace\ExtendUI.h>
+#include "IfcInput.h"
 #include "GeoReferencingPage.h"
 #include "GeoReferencing.h"
 #include "IfcProjectMappingTable.h"
@@ -159,7 +160,7 @@ private:
    void CreateMenus();
    void RemoveMenus();
 
-   GeoreferencingData m_GeoreferencingData;
+   CIfcInput m_Input;
 
    // the mapping tables the project remembers (IIfcProjectMappingTable)
    std::wstring m_ImportMappingTable;

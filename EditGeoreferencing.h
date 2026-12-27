@@ -25,20 +25,19 @@
 #include <EAF\Transaction.h>
 #include "Georeferencing.h"
 
+/// Changes the georeferencing data, in the same step of the Undo list as the alignment. The Undo list remembers what it
+/// changed (the agent's data joins the edits of the project), so there is no Undo function.
 class txnEditGeoreferencing : public WBFL::EAF::Transaction
 {
 public:
-   txnEditGeoreferencing(const GeoreferencingData& oldData, const GeoreferencingData& newData);
+   explicit txnEditGeoreferencing(const GeoreferencingData& data);
 
    virtual void Execute() override;
-   virtual void Undo() override;
    virtual std::unique_ptr<WBFL::EAF::Transaction> CreateClone() const override;
    virtual std::_tstring Name() const override;
    virtual bool IsUndoable() const override;
    virtual bool IsRepeatable() const override;
 
 private:
-   void Execute(int i);
-
-   GeoreferencingData m_Data[2];
+   GeoreferencingData m_Data;
 };

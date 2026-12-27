@@ -303,6 +303,9 @@
     <ClInclude Include="MappingEditorViews.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="IfcInput.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="EditGeoreferencing.h">
       <Filter>Header Files</Filter>
     </ClInclude>

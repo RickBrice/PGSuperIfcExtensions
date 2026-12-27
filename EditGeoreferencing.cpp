@@ -26,32 +26,21 @@
 #include <IFace\Tools.h>
 #include <EAF\EAFUtilities.h>
 
-txnEditGeoreferencing::txnEditGeoreferencing(const GeoreferencingData& oldData, const GeoreferencingData& newData)
+txnEditGeoreferencing::txnEditGeoreferencing(const GeoreferencingData& data) :
+   m_Data(data)
 {
-   m_Data[0] = oldData;
-   m_Data[1] = newData;
 }
 
 void txnEditGeoreferencing::Execute()
 {
-   Execute(1);
-}
-
-void txnEditGeoreferencing::Undo()
-{
-   Execute(0);
-}
-
-void txnEditGeoreferencing::Execute(int i)
-{
    auto pBroker = EAFGetBroker();
    GET_IFACE2(pBroker,IGeoreferencing,pGeoref);
-   pGeoref->SetGeoreferencingData(m_Data[i]);
+   pGeoref->SetGeoreferencingData(m_Data);
 }
 
 std::unique_ptr<WBFL::EAF::Transaction> txnEditGeoreferencing::CreateClone() const
 {
-   return std::make_unique<txnEditGeoreferencing>(m_Data[0], m_Data[1]);
+   return std::make_unique<txnEditGeoreferencing>(m_Data);
 }
 
 std::_tstring txnEditGeoreferencing::Name() const

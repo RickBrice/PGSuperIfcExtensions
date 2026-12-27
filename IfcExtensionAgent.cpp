@@ -32,6 +32,7 @@
 #include <IFace\EditByUI.h>
 #include <IFace\DocumentType.h>
 #include <EAF\Transaction.h>
+#include <EAF\EAFTransactions.h>
 #include "EditGeoreferencing.h"
 #include "IfcCommandLineInfo.h"
 #include "IfcImporter.h"
@@ -76,6 +77,10 @@ bool CIfcExtensionAgent::Init()
 
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
    LoadMenuLogo(m_bmpMenu);
+
+   // the georeferencing data is edited, put back and undone together with the project's
+   GET_IFACE(IEAFTransactions,pTransactions);
+   pTransactions->JoinEdits(m_Input);
 
    return true;
 }
@@ -188,7 +193,9 @@ WBFL::EAF::Broker::LoadResult CIfcExtensionAgent::Load(WBFL::System::IStructured
 
    Float64 version = pStrLoad->GetVersion();
 
-   m_GeoreferencingData.Load(pStrLoad);
+   GeoreferencingData georeferencing;
+   georeferencing.Load(pStrLoad);
+   m_Input.Georeferencing.Load(georeferencing);
 
    // version 2: the mapping tables the project remembers
    m_ImportMappingTable.clear();
@@ -237,7 +244,7 @@ bool CIfcExtensionAgent::Save(WBFL::System::IStructuredSave* pStrSave)
    bool bRoundTrip = !m_RoundTripRegistry.IsEmpty();
    bool bTables = bRoundTrip || !m_ImportMappingTable.empty() || !m_ExportMappingTable.empty();
    pStrSave->BeginUnit(_T("IfcExtensionAgent"), bRoundTrip ? 3.0 : bTables ? 2.0 : 1.0);
-   m_GeoreferencingData.Save(pStrSave);
+   m_Input.Georeferencing->Save(pStrSave);
    if (bTables)
    {
       pStrSave->Property(_T("ImportMappingTable"), m_ImportMappingTable.c_str());
@@ -263,6 +270,10 @@ bool CIfcExtensionAgent::IntegrateWithUI(bool bIntegrate)
    {
       RemoveMenus();
       UnregisterUIExtensions();
+
+      // joined in Init. The Undo list has our data, so it is cleared while our DLL is still loaded
+      GET_IFACE(IEAFTransactions,pTransactions);
+      pTransactions->LeaveEdits(m_Input);
    }
 
    return true;
@@ -411,12 +422,18 @@ void CIfcExtensionAgent::UnregisterUIExtensions()
 // IGeoreferencing
 void CIfcExtensionAgent::SetGeoreferencingData(const GeoreferencingData& data)
 {
-   m_GeoreferencingData = data;
+   if (data == m_Input.Georeferencing.Get())
+      return;
+
+   // In a transaction (txnEditGeoreferencing) this is part of its step in the Undo list. Alone it is an import, which can't be undone
+   WBFL::EAF::EditScope edit(m_Input,_T("Set Georeferencing"),WBFL::EAF::EditUndo::No);
+   m_Input.Georeferencing.Edit() = data;
+   edit.Commit();
 }
 
 const GeoreferencingData& CIfcExtensionAgent::GetGeoreferencingData() const
 {
-   return m_GeoreferencingData;
+   return m_Input.Georeferencing.Get();
 }
 
 
@@ -427,16 +444,17 @@ CPropertyPage* CIfcExtensionAgent::CreatePropertyPage(IEditAlignmentData* pAlign
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
    CGeoReferencingPage* pPage = new CGeoReferencingPage();
-   pPage->m_GeoRefData = m_GeoreferencingData;
+   pPage->m_GeoRefData = m_Input.Georeferencing.Get();
    return pPage;
 }
 
 std::unique_ptr<WBFL::EAF::Transaction> CIfcExtensionAgent::OnOK(CPropertyPage* pPage,IEditAlignmentData* pAlignmentData)
 {
    CGeoReferencingPage* pMyPage = (CGeoReferencingPage*)pPage;
-   auto pTxn = std::make_unique<txnEditGeoreferencing>(m_GeoreferencingData, pMyPage->m_GeoRefData);
-   m_GeoreferencingData = pMyPage->m_GeoRefData;
-   return pTxn;
+   if (pMyPage->m_GeoRefData == m_Input.Georeferencing.Get())
+      return nullptr; // a page that wasn't changed isn't part of the edit
+
+   return std::make_unique<txnEditGeoreferencing>(pMyPage->m_GeoRefData);
 }
 
 

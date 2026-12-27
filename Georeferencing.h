@@ -61,6 +61,8 @@ struct GeoreferencingData
    Float64 XAxisOrdinate = 0.;
    Float64 Scale = 3937. / 1200.; // us survey foot to meter conversion factor
 
+   bool operator==(const GeoreferencingData&) const = default;
+
    void Save(WBFL::System::IStructuredSave* pSave) const;
    void Load(WBFL::System::IStructuredLoad* pLoad);
 };

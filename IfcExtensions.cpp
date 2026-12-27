@@ -62,6 +62,7 @@ const GUID IID_IEAFStatusCenter = { 0x77977e9b, 0xb074, 0x401f, { 0x89, 0x94, 0x
 #include <IFace\AnalysisResults.h>
 
 #include <EAF\EAFDisplayUnits.h>
+#include <EAF\EAFTransactions.h>
 #include <EAF/EAFUIIntegration.h>
 #include <EAF/EAFProgress.h>
 #include <Plugins\BeamFamilyCLSID.h>
