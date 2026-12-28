@@ -33,7 +33,6 @@
 #include <IFace\DocumentType.h>
 #include <EAF\Transaction.h>
 #include <EAF\EAFTransactions.h>
-#include "EditGeoreferencing.h"
 #include "IfcCommandLineInfo.h"
 #include "IfcImporter.h"
 #include "IfcExporter.h"
@@ -74,9 +73,6 @@ bool CIfcExtensionAgent::Init()
 {
    EAF_AGENT_INIT;
    CREATE_LOGFILE(_T("IfcExtensionAgent"));
-
-   AFX_MANAGE_STATE(AfxGetStaticModuleState());
-   LoadMenuLogo(m_bmpMenu);
 
    // the georeferencing data is edited, put back and undone together with the project's
    GET_IFACE(IEAFTransactions,pTransactions);
@@ -263,6 +259,10 @@ bool CIfcExtensionAgent::IntegrateWithUI(bool bIntegrate)
 {
    if ( bIntegrate )
    {
+      {
+         AFX_MANAGE_STATE(AfxGetStaticModuleState());
+         LoadMenuLogo(m_bmpMenu); // here and not in Init, which is also called when there are no windows
+      }
       RegisterUIExtensions();
       CreateMenus();
    }
@@ -425,7 +425,7 @@ void CIfcExtensionAgent::SetGeoreferencingData(const GeoreferencingData& data)
    if (data == m_Input.Georeferencing.Get())
       return;
 
-   // In a transaction (txnEditGeoreferencing) this is part of its step in the Undo list. Alone it is an import, which can't be undone
+   // This is an import, which can't be undone. The property page doesn't use this function (OnOK)
    WBFL::EAF::EditScope edit(m_Input,_T("Set Georeferencing"),WBFL::EAF::EditUndo::No);
    m_Input.Georeferencing.Edit() = data;
    edit.Commit();
@@ -451,10 +451,9 @@ CPropertyPage* CIfcExtensionAgent::CreatePropertyPage(IEditAlignmentData* pAlign
 std::unique_ptr<WBFL::EAF::Transaction> CIfcExtensionAgent::OnOK(CPropertyPage* pPage,IEditAlignmentData* pAlignmentData)
 {
    CGeoReferencingPage* pMyPage = (CGeoReferencingPage*)pPage;
-   if (pMyPage->m_GeoRefData == m_Input.Georeferencing.Get())
-      return nullptr; // a page that wasn't changed isn't part of the edit
 
-   return std::make_unique<txnEditGeoreferencing>(pMyPage->m_GeoRefData);
+   // The same step of the Undo list as the alignment. A page that wasn't changed isn't part of the edit (nullptr)
+   return m_Input.Georeferencing.CreateTransaction(_T("Edit Georeferencing"),pMyPage->m_GeoRefData);
 }
 
 
