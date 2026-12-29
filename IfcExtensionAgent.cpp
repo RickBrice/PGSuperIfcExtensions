@@ -72,7 +72,6 @@ bool CIfcExtensionAgent::RegisterInterfaces()
 bool CIfcExtensionAgent::Init()
 {
    EAF_AGENT_INIT;
-   CREATE_LOGFILE(_T("IfcExtensionAgent"));
 
    // the georeferencing data is edited, put back and undone together with the project's
    GET_IFACE(IEAFTransactions,pTransactions);
