@@ -73,9 +73,8 @@ CString CPGSpliceProjectImporter::GetTemplateFilePath() const
    return strFileName;
 }
 
-HRESULT CPGSuperProjectImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+bool CPGSuperProjectImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
-   HRESULT hr = E_FAIL;
    CFileDialog dlg(TRUE, _T("ifc"), NULL, OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST, _T("IFC Files (*.ifc)|*.ifc||"));
    if (dlg.DoModal() == IDOK)
    {
@@ -89,13 +88,13 @@ HRESULT CPGSuperProjectImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBrok
          AFX_MANAGE_STATE(AfxGetStaticModuleState());
          CIfcImportTableDlg tableDlg(fileName);
          if (tableDlg.DoModal() != IDOK)
-            return hr;
+            return false;
          options.mapping_file = tableDlg.m_strTable;
          options.mapping_source = tableDlg.m_Source;
       }
 
-      hr = CIfcImporter(pBroker).ImportFromIFC(fileName, options);
+      return CIfcImporter(pBroker).ImportFromIFC(fileName, options); // shows the log, which says what went wrong
    }
 
-   return hr;
+   return false; // cancelled
 }

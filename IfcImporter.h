@@ -73,7 +73,10 @@ public:
    ~CIfcImporter(void);
 
    // Converts Ifc data to PGSuper data
-   HRESULT ImportFromIFC(CString& strFilePath, CIfcImportOptions options);
+   /// Imports the model in one edit, and shows or writes the log.
+   /// @return true if it was imported. If not, the log says why and the project is as it was, except in a run without a user
+   /// (options.interactive is false): it keeps what could be imported, to be looked at.
+   bool ImportFromIFC(CString& strFilePath, CIfcImportOptions options);
 
    static Float64 GetPrecision() { return m_Precision; }
 

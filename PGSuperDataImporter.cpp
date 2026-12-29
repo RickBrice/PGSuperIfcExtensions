@@ -38,9 +38,8 @@ CPGSuperDataImporter::CPGSuperDataImporter()
    LoadMenuLogo(m_Bitmap);
 }
 
-STDMETHODIMP CPGSuperDataImporter::Init(UINT nCmdID)
+void CPGSuperDataImporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CPGSuperDataImporter::GetMenuText() const
@@ -58,7 +57,7 @@ CString CPGSuperDataImporter::GetCommandHintText() const
    return CString("Status line hint text\nTool tip text");
 }
 
-HRESULT CPGSuperDataImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CPGSuperDataImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
    CFileDialog dlg(TRUE, _T("ifc"),NULL,OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,_T("IFC Files (*.ifc)|*.ifc||"));
@@ -69,8 +68,7 @@ HRESULT CPGSuperDataImporter::Import(std::shared_ptr<WBFL::EAF::Broker> pBroker)
       CIfcImportOptions options;
       options.model_elements = CIfcImportOptions::ModelElements::AlignmentOnly;
 
-      HRESULT hr = CIfcImporter(pBroker).ImportFromIFC(fileName, options);
+      CIfcImporter(pBroker).ImportFromIFC(fileName, options); // shows the log, which says what went wrong
    }
-   return S_OK;
 }
 

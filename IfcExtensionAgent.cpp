@@ -503,14 +503,14 @@ void CIfcExtensionAgent::ImportFromCommandLine(const CIfcCommandLineInfo& ifcCmd
    options.log_file = ifcCmdInfo.m_strLogFile;
    options.mapping_file = ifcCmdInfo.m_strMappingFile;
    CString strIfcFile(ifcCmdInfo.m_strIfcFile);
-   HRESULT hr = CIfcImporter(EAFGetBroker()).ImportFromIFC(strIfcFile, options);
+   const bool bImported = CIfcImporter(EAFGetBroker()).ImportFromIFC(strIfcFile, options);
 
    // Save the project even if the import failed so the partial result can be inspected
    CEAFDocument* pDoc = EAFGetDocument();
    BOOL bSaved = pDoc->DoSave(ifcCmdInfo.m_strOutFile, TRUE);
 
    std::wofstream log(ifcCmdInfo.m_strLogFile.GetString(), std::ios::app);
-   log << (SUCCEEDED(hr) ? _T("IFC import succeeded") : _T("IFC import failed")) << std::endl;
+   log << (bImported ? _T("IFC import succeeded") : _T("IFC import failed")) << std::endl;
    log << (bSaved ? _T("Project saved to ") : _T("Unable to save project to ")) << ifcCmdInfo.m_strOutFile.GetString() << std::endl;
 }
 

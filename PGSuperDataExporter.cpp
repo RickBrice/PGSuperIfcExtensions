@@ -49,9 +49,8 @@ CPGSuperDataExporter::CPGSuperDataExporter()
    LoadMenuLogo(m_Bitmap);
 }
 
-STDMETHODIMP CPGSuperDataExporter::Init(UINT nCmdID)
+void CPGSuperDataExporter::Init(UINT nCmdID)
 {
-   return S_OK;
 }
 
 CString CPGSuperDataExporter::GetMenuText() const
@@ -69,7 +68,7 @@ CString CPGSuperDataExporter::GetCommandHintText() const
    return CString("Status line hint text\nTool tip text");
 }
 
-STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
+void CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBroker)
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
@@ -103,7 +102,7 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
    }
 
    if (options_sheet.DoModal() == IDCANCEL)
-      return S_OK;
+      return;
 
    GET_IFACE2(pBroker, IEAFDocument, pDoc);
    CString file_title = pDoc->GetFileTitle();
@@ -124,7 +123,7 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
    }
    CFileDialog ifc_dlg(FALSE, _T("ifc"), ifc_default_name, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, _T("IFC File (*.ifc)|*.ifc||"));
    if (ifc_dlg.DoModal() != IDOK)
-      return S_OK;
+      return;
    CString ifc_path = ifc_dlg.GetPathName();
 
    // 3. Project IDS file (only when enabled on the IDS tab). Collected before the build
@@ -271,5 +270,4 @@ STDMETHODIMP CPGSuperDataExporter::Export(std::shared_ptr<WBFL::EAF::Broker> pBr
    }
 
    AfxMessageBox(strMsg, MB_OK | (bIfcResult ? MB_ICONEXCLAMATION : MB_ICONSTOP));
-   return S_OK;
 }

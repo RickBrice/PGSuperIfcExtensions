@@ -33,6 +33,8 @@
 #include "IfcTargetReader.h"
 
 #include <EAF/AutoProgress.h>
+#include <EAF/EAFExceptions.h>
+#include <IFace/Project.h>
 #include <iostream>
 
 Float64 CIfcImporter::m_Precision = 0.001;
@@ -136,7 +138,7 @@ private:
     ProgressStringBuf _progress;
 };
 
-HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions options)
+bool CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions options)
 {
    AFX_MANAGE_STATE(AfxGetStaticModuleState());
    USES_CONVERSION;
@@ -144,10 +146,14 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
 
    m_Options = options;
 
-   HRESULT hr = S_OK;
+   m_pOldLogStream = WBFL::System::Logger::SetOutput(&m_LogStream);
+   // Whatever happens, the log mustn't be left with a stream that is gone
+   auto restore = [this](void*) { WBFL::System::Logger::SetOutput(m_pOldLogStream); };
+   std::unique_ptr<void, decltype(restore)> restoreLog(this, restore);
+
+   bool bImported = true;
    try
    {
-      m_pOldLogStream = WBFL::System::Logger::SetOutput(&m_LogStream);
 
       WBFL::System::Logger::Info(_T("Starting IFC import from file"));
 
@@ -180,35 +186,41 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
       auto strSchemaName = pFile->schema()->name();
       if (strSchemaName == std::string("IFC4X3_ADD2"))
       {
-         GET_IFACE(IEvents, pEvents);
-         pEvents->HoldEvents();
+         // One step in the Undo list. An exception, or a model that can't be used, puts everything back.
+         GET_IFACE(IProjectEdit, pProjectEdit);
+         auto edit = pProjectEdit->Edit(_T("Import IFC Model"));
 
          InitUnits(*pFile);
 
          auto import_georef_result = ImportGeoreferencing(*pFile);
          if (import_georef_result == ImportResult::Fail)
-            hr = E_FAIL;
+            bImported = false;
 
          auto import_alignment_result = ImportAlignment(*pFile);
          if (import_alignment_result == ImportResult::Fail)
-            hr = E_FAIL;
-
-         pEvents->FirePendingEvents(); // update internal data for correct alignment
+            bImported = false;
 
          if (options.model_elements == CIfcImportOptions::ModelElements::AlignmentAndBridge)
          {
+            pProjectEdit->UpdateAgents(); // the bridge is located with the new alignment
+
             auto import_result = ImportBridge(*pFile,import_alignment_result == ImportResult::NotFound);
             if (import_result == ImportResult::Fail || import_result == ImportResult::NotFound)
             {
                // the reasons are logged above. Say so at the end, where an interactive user looks first
                WBFL::System::Logger::Error(import_result == ImportResult::NotFound ? "IFC import failed: no bridge was imported (see the errors above)." : "IFC import failed: the bridge couldn't be imported (see the errors above).");
-               hr = E_FAIL;
+               bImported = false;
             }
             else
                RecordRoundTrip(*pFile, strFilePath);
          }
 
-         pEvents->FirePendingEvents();
+         // the project remembers the table, so its exports default to it. A command line import doesn't (it names the table)
+         if (bImported && m_pMappingTable && options.interactive && options.model_elements == CIfcImportOptions::ModelElements::AlignmentAndBridge)
+            RememberImportTable(m_pBroker, *m_pMappingTable);
+
+         if (bImported || !options.interactive)
+            edit.Commit();
       }
       else
       {
@@ -220,7 +232,7 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
        std::_tostringstream os;
        os << _T("IFC import failed:\n") << e.What();
        WBFL::System::Logger::Error(os.str().c_str());
-       hr = E_FAIL;
+       bImported = false;
     }
     catch (const CIfcMappingTableException& e)
     {
@@ -228,7 +240,13 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
        std::ostringstream os;
        os << "IFC import failed:\n" << e.what();
        WBFL::System::Logger::Error(os.str().c_str());
-       hr = E_FAIL;
+       bImported = false;
+    }
+    catch (const WBFL::EAF::XUnwind& e)
+    {
+       // the bridge can't be built from the model (PGS::XInput), or something can't be calculated for it
+       WBFL::System::Logger::Error((_T("IFC import failed:\n") + e.GetUserMessage()).c_str());
+       bImported = false;
     }
     catch (const std::exception& e)
     {
@@ -238,15 +256,11 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
        if (!message)
           throw;
        WBFL::System::Logger::Error("IFC import failed:\n" + *message);
-       hr = E_FAIL;
+       bImported = false;
     }
 
     if (m_pTargetReader)
        m_pTargetReader->LogNotFoundSummary();
-
-    // the project remembers the table, so its exports default to it. A command line import doesn't (it names the table)
-    if (SUCCEEDED(hr) && m_pMappingTable && options.interactive && options.model_elements == CIfcImportOptions::ModelElements::AlignmentAndBridge)
-       RememberImportTable(m_pBroker, *m_pMappingTable);
 
     WBFL::System::Logger::Info(_T("Done IFC import from file"));
 
@@ -266,12 +280,10 @@ HRESULT CIfcImporter::ImportFromIFC(CString& strFilePath, CIfcImportOptions opti
        log << m_LogStream.str();
     }
 
-    WBFL::System::Logger::SetOutput(m_pOldLogStream);
-
     m_pTargetReader.reset();
     m_pMappingTable.reset();
 
-   return hr;
+   return bImported;
 }
 
 void CIfcImporter::RecordRoundTrip(ifcopenshell::file& file, const CString& strFilePath)
