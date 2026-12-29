@@ -425,8 +425,8 @@ void CIfcExtensionAgent::SetGeoreferencingData(const GeoreferencingData& data)
    if (data == m_Input.Georeferencing.Get())
       return;
 
-   // This is an import, which can't be undone. The property page doesn't use this function (OnOK)
-   WBFL::EAF::EditScope edit(m_Input,_T("Set Georeferencing"),WBFL::EAF::EditUndo::No);
+   // Used by the import. The property page returns a transaction instead (OnOK)
+   WBFL::EAF::EditScope edit(m_Input,_T("Set Georeferencing"));
    m_Input.Georeferencing.Edit() = data;
    edit.Commit();
 }

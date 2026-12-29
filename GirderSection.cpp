@@ -25,7 +25,8 @@
 
 #include <psgLib/GirderLibraryEntry.h>
 #include <IFace/BeamFactory.h>
-#include <WBFLGenericBridge.h>
+#include <GenericBridgeModel/GirderSection.h>
+#include <GeomModel/CompositeShape.h>
 
 #include <algorithm>
 #include <functional>
@@ -327,23 +328,16 @@ std::optional<SectionOutline> CutGirderSection(const Mesh& mesh, const Eigen::Ve
    return UprightSection(outline);
 }
 
-SectionOutline GetShapeOutline(IShape* pShape)
+SectionOutline GetShapeOutline(const WBFL::Geometry::Shape& shape)
 {
-   auto points = [](IShape* shape)
+   auto points = [](const WBFL::Geometry::Shape& part)
       {
          Loop loop;
-         CComPtr<IPoint2dCollection> poly_points;
-         shape->get_PolyPoints(&poly_points);
-         IndexType n = 0;
-         poly_points->get_Count(&n);
-         for (IndexType i = 0; i < n; i++)
+         for (const auto& point : part.GetPolyPoints())
          {
-            CComPtr<IPoint2d> point;
-            poly_points->get_Item(i, &point);
-            Float64 x, y;
-            point->Location(&x, &y);
-            if (loop.empty() || (loop.back() - Eigen::Vector2d(x, y)).norm() > 1e-9)
-               loop.emplace_back(x, y);
+            const Eigen::Vector2d p(point.X(), point.Y());
+            if (loop.empty() || (loop.back() - p).norm() > 1e-9)
+               loop.push_back(p);
          }
          if (1 < loop.size() && IsZero((loop.back() - loop.front()).norm(), 1e-9))
             loop.pop_back(); // closed polygons repeat the first point
@@ -351,25 +345,14 @@ SectionOutline GetShapeOutline(IShape* pShape)
       };
 
    SectionOutline outline;
-   CComQIPtr<ICompositeShape> composite(pShape);
-   if (composite)
+   if (const auto* composite = dynamic_cast<const WBFL::Geometry::CompositeShape*>(&shape))
    {
-      IndexType n = 0;
-      composite->get_Count(&n);
-      for (IndexType i = 0; i < n; i++)
-      {
-         CComPtr<ICompositeShapeItem> item;
-         composite->get_Item(i, &item);
-         CComPtr<IShape> shape;
-         item->get_Shape(&shape);
-         VARIANT_BOOL bVoid;
-         item->get_Void(&bVoid);
-         (bVoid == VARIANT_TRUE ? outline.voids : outline.solids).push_back(points(shape));
-      }
+      for (IndexType i = 0; i < composite->GetShapeCount(); i++)
+         (composite->IsVoid(i) ? outline.voids : outline.solids).push_back(points(*composite->GetShape(i)));
    }
    else
    {
-      outline.solids.push_back(points(pShape));
+      outline.solids.push_back(points(shape));
    }
    return normalize(outline);
 }
@@ -382,13 +365,9 @@ std::optional<SectionOutline> GetLibraryEntryOutline(const GirderLibraryEntry* p
       if (!factory)
          return std::nullopt;
 
-      CComPtr<IGirderSection> section;
-      factory->CreateGirderSection(nullptr, INVALID_ID, pEntry->GetDimensions(), -1, -1, &section);
-      CComQIPtr<IShape> shape(section);
-      if (!shape)
-         return std::nullopt;
+      const auto section = factory->CreateGirderSection(nullptr, pEntry->GetDimensions(), -1, -1);
 
-      return GetShapeOutline(shape);
+      return GetShapeOutline(section->GetShape());
    }
    catch (...)
    {
@@ -744,12 +723,8 @@ namespace
          QuietChecks quiet;
          try
          {
-            CComPtr<IGirderSection> section;
-            m_Factory->CreateGirderSection(nullptr, INVALID_ID, d, -1, -1, &section);
-            CComQIPtr<IShape> shape(section);
-            if (!shape)
-               return std::nullopt;
-            auto outline = GetShapeOutline(shape);
+            const auto section = m_Factory->CreateGirderSection(nullptr, d, -1, -1);
+            auto outline = GetShapeOutline(section->GetShape());
             if (!IsSimpleOutline(outline))
                return std::nullopt; // the factory accepted the dimensions, but the section isn't a girder's
             return MeasureSection(outline);
@@ -1627,12 +1602,8 @@ std::optional<DimensionFit> MakeConstantDepth(std::shared_ptr<PGS::Beams::BeamFa
          QuietChecks quiet;
          try
          {
-            CComPtr<IGirderSection> section;
-            factory->CreateGirderSection(nullptr, INVALID_ID, d, -1, -1, &section);
-            CComQIPtr<IShape> shape(section);
-            if (!shape)
-               return std::nullopt;
-            return GetShapeOutline(shape);
+            const auto section = factory->CreateGirderSection(nullptr, d, -1, -1);
+            return GetShapeOutline(section->GetShape());
          }
          catch (...)
          {

@@ -45,10 +45,11 @@
 #include <EAF/AutoProgress.h>
 #include <PsgLib\PrecastSegmentData.h>
 #include <psgLib/GirderLibraryEntry.h>
-#include <WBFLGenericBridgeTools.h>
 #include <PsgLib\BridgeDescription2.h>
 #include <Plugins\BeamFamilyCLSID.h>
 #include <GeomModel/GeomModel.h>
+#include <GenericBridgeModel/GirderRebarRow.h>
+#include <GenericBridgeModel/ReinforcingSteel.h>
 
 // Reports an export step in the progress window. The window is created on this (the main) thread, so it appears and
 // repaints only when it's given a message: a long export without them looks hung.
@@ -628,13 +629,8 @@ void CreateLongitudinalRebars(hierarchy_helper<Schema>& file, std::shared_ptr<WB
    const CLongitudinalRebarData* pLRD = pLongRebar->GetSegmentLongitudinalRebarData(segmentKey);
 
    GET_IFACE2(pBroker, ILongRebarGeometry, pLongRebarGeom);
-   CComPtr<IRebarLayout> rebar_layout;
-   pLongRebarGeom->GetRebarLayout(segmentKey, &rebar_layout);
-
-   IndexType nRebars;
-   rebar_layout->get_Count(&nRebars);
-
-   if (nRebars == 0)
+   const auto& rows = pLongRebarGeom->GetRebarLayout(segmentKey).GetRows();
+   if (rows.empty())
       return;
 
    double cover = WBFL::Units::ConvertToSysUnits(1.0, WBFL::Units::Measure::Inch);
@@ -642,113 +638,88 @@ void CreateLongitudinalRebars(hierarchy_helper<Schema>& file, std::shared_ptr<WB
    // place rebar relative to the segment origin
    auto segment_origin = file.addLocalPlacement(rebar_assembly.ObjectPlacement());
 
-   CComPtr<IEnumRebarLayoutItems> enum_items;
-   rebar_layout->get__EnumRebarLayoutItems(&enum_items);
-
-   IndexType layout_item_idx = 0;
-   CComPtr<IRebarLayoutItem> rebar_layout_item;
-   while (enum_items->Next(1, &rebar_layout_item, nullptr) != S_FALSE)
+   for (IndexType layout_item_idx = 0; layout_item_idx < rows.size(); layout_item_idx++)
    {
-      Float64 start, centerline_bar_length;
-      rebar_layout_item->get_Start(&start);
-      rebar_layout_item->get_Length(&centerline_bar_length); // length of the bar measured along CL Girder
+      const auto& row = *rows[layout_item_idx];
+      Float64 start = row.GetStart();
+      Float64 centerline_bar_length = row.GetLength(); // length of the bar measured along CL Girder
 
       start *= sqrt(1 + slope * slope);
       centerline_bar_length *= sqrt(1 + slope * slope);
 
-      CComPtr<IEnumRebarPatterns> enum_patterns;
-      rebar_layout_item->get__EnumRebarPatterns(&enum_patterns);
-      CComPtr<IRebarPattern> rebar_pattern;
-      while (enum_patterns->Next(1, &rebar_pattern, nullptr) != S_FALSE)
+      const auto& row_bars = row.GetBars();
+      WBFL::Materials::Rebar::Size bar_size = row_bars.Rebar->GetRebar().GetSize();
+      const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(pLRD->BarType, pLRD->BarGrade, bar_size);
+      std::string size_label(T2A(WBFL::LRFD::RebarPool::GetBarSize(bar_size).c_str()));
+
+      // the face the row is referenced to
+      using WBFL::GenericBridge::GirderRebarRow;
+      const auto* girder_row = dynamic_cast<const GirderRebarRow*>(&row);
+      const bool is_bottom = girder_row && girder_row->GetFace() == GirderRebarRow::Face::Bottom;
+
+      std::vector<PlacedBar<Schema>> bars;
+      for (IndexType barIdx = 0; barIdx < row_bars.Count; barIdx++)
       {
-         CComPtr<IRebar> rb;
-         rebar_pattern->get_Rebar(&rb);
+         const auto p1 = row.GetBarLocation(row.GetStart(), barIdx);
+         Float64 X, Y = p1.X(), Z = p1.Y();
+         // p1.X = horizontal from CL beam, p1.Y is distance from top of beam
+         // p1.X = -Y in IFC beam coordinates
+         // p1.Y = Z in IFC beam coordinates
+         Y *= -1.0;
 
-         CComBSTR bar_name;
-         rb->get_Name(&bar_name);
-         WBFL::Materials::Rebar::Size bar_size = WBFL::LRFD::RebarPool::GetBarSize(OLE2CT(bar_name));
-         const auto* pRebar = WBFL::LRFD::RebarPool::GetInstance()->FindRebar(pLRD->BarType, pLRD->BarGrade, bar_size);
-         std::string size_label(T2A(WBFL::LRFD::RebarPool::GetBarSize(bar_size).c_str()));
+         // X is distance along CL beam in IFC beam coordinates
+         X = start;
 
-         IndexType nBars;
-         rebar_pattern->get_Count(&nBars);
+         Float64 start_offset = 0.0;
+         Float64 end_offset = 0.0;
+         Float64 end_cover = 0.0;
 
-         // the face the row is referenced to
-         FaceType face = ftTopFace;
-         if (CComQIPtr<IRebarRowFacePattern> face_pattern(rebar_pattern); face_pattern)
-            face_pattern->get_Face(&face);
-
-         std::vector<PlacedBar<Schema>> bars;
-         for (IndexType barIdx = 0; barIdx < nBars; barIdx++)
+         if (IsEqual(segment_length, centerline_bar_length))
          {
-            CComPtr<IPoint2d> p1;
-            rebar_pattern->get_Location(0.0, barIdx, &p1);
+            // Bar runs full length of segment so adjust it's length based on rebar offset from CL of beam and skews
+            // No adjustments are made for partial length bars
+            // TODO: will need to update this and adjust for partial length bars that are tied to the end faces of the beam
 
-            Float64 X, Y, Z;
-            p1->Location(&Y, &Z);
-            // p1.X = horizontal from CL beam, p1.Y is distance from top of beam
-            // p1.X = -Y in IFC beam coordinates
-            // p1.Y = Z in IFC beam coordinates
-            Y *= -1.0;
+            // adjust start position based on girder start face skew
+            start_offset = Y / tan(start_face_angle);
+            X += start_offset;
 
-            // X is distance along CL beam in IFC beam coordinates
-            X = start;
+            // length adjustment based on girder end face skew
+            end_offset = Y / tan(end_face_angle);
 
-            Float64 start_offset = 0.0;
-            Float64 end_offset = 0.0;
-            Float64 end_cover = 0.0;
+            // The bar is actually 2*cover shorter and starts "cover" in from the end face
+            // the rebar modeling doesn't account for that, so we do it here
+            end_cover = cover;
+            X += end_cover;
+         }
 
-            if (IsEqual(segment_length, centerline_bar_length))
-            {
-               // Bar runs full length of segment so adjust it's length based on rebar offset from CL of beam and skews
-               // No adjustments are made for partial length bars
-               // TODO: will need to update this and adjust for partial length bars that are tied to the end faces of the beam
+         // a partial length bar is where the rebar model has it
+         Float64 actual_bar_length = -start_offset + centerline_bar_length + end_offset - 2*end_cover;
 
-               // adjust start position based on girder start face skew
-               start_offset = Y / tan(start_face_angle);
-               X += start_offset;
-
-               // length adjustment based on girder end face skew
-               end_offset = Y / tan(end_face_angle);
-
-               // The bar is actually 2*cover shorter and starts "cover" in from the end face
-               // the rebar modeling doesn't account for that, so we do it here
-               end_cover = cover;
-               X += end_cover;
-            }
-
-            // a partial length bar is where the rebar model has it
-            Float64 actual_bar_length = -start_offset + centerline_bar_length + end_offset - 2*end_cover;
-
-            BarDefinition bar;
-            bar.name = "Girder_Longitudinal_Bar_" + size_label;
+         BarDefinition bar;
+         bar.name = "Girder_Longitudinal_Bar_" + size_label;
 #pragma Reminder("WORKING HERE - Reinforcing - Top Longitudinal Bars have Mark G4 and bottom have Mark G8 - we need two different IfcReinforcingBarType")
-            bar.mark = "G8";
-            bar.rebar = pRebar;
-            bar.path = BarPath::Straight({ 0.0, 0.0, 0.0 }, { actual_bar_length, 0.0, 0.0 });
-            bar.element = "BEAM";
-            bar.use = "HORIZONTAL";
-            bar.position = (face == ftBottomFace ? "BOTTOM" : "TOP");
-            bar.cover_top = bar.cover_side = bar.cover_bottom = bar.cover_end = cover;
-            bar.shape_code = "STRAIGHT";
-            bar.bend_radius = gs_InsideBendRadius;
-            bar.shape_dimensions = { { "DimensionB", actual_bar_length } };
+         bar.mark = "G8";
+         bar.rebar = pRebar;
+         bar.path = BarPath::Straight({ 0.0, 0.0, 0.0 }, { actual_bar_length, 0.0, 0.0 });
+         bar.element = "BEAM";
+         bar.use = "HORIZONTAL";
+         bar.position = (is_bottom ? "BOTTOM" : "TOP");
+         bar.cover_top = bar.cover_side = bar.cover_bottom = bar.cover_end = cover;
+         bar.shape_code = "STRAIGHT";
+         bar.bend_radius = gs_InsideBendRadius;
+         bar.shape_dimensions = { { "DimensionB", actual_bar_length } };
 
-            auto rebar_type = GetBarType<Schema>(file, pBroker, options, bar, Schema::IfcReinforcingBarTypeEnum::IfcReinforcingBarType_MAIN, material, rebar_batch);
-
-            std::ostringstream os;
-            os << "Row " << (layout_item_idx + 1) << " Bar " << (barIdx + 1) << " " << size_label;
-            bars.push_back({ rebar_type, MapBarType<Schema>(file, rebar_type, { X, Y, Z }, { 1.0, 0.0, 0.0 }, { 0.0, 1.0, 0.0 }), os.str() });
-         } // next bar
+         auto rebar_type = GetBarType<Schema>(file, pBroker, options, bar, Schema::IfcReinforcingBarTypeEnum::IfcReinforcingBarType_MAIN, material, rebar_batch);
 
          std::ostringstream os;
-         os << "Row " << (layout_item_idx + 1) << " " << size_label;
-         WriteBars<Schema>(file, options, segment_origin, rebar_assembly, rebar_batch, bars, os.str());
+         os << "Row " << (layout_item_idx + 1) << " Bar " << (barIdx + 1) << " " << size_label;
+         bars.push_back({ rebar_type, MapBarType<Schema>(file, rebar_type, { X, Y, Z }, { 1.0, 0.0, 0.0 }, { 0.0, 1.0, 0.0 }), os.str() });
+      } // next bar
 
-         rebar_pattern.Release();
-      }
-      rebar_layout_item.Release();
-      layout_item_idx++;
+      std::ostringstream os;
+      os << "Row " << (layout_item_idx + 1) << " " << size_label;
+      WriteBars<Schema>(file, options, segment_origin, rebar_assembly, rebar_batch, bars, os.str());
    }
 }
 

@@ -31,6 +31,8 @@
 #include <string>
 #include <vector>
 
+namespace WBFL { namespace Geometry { class Shape; } }
+
 struct Mesh;
 class GirderLibraryEntry;
 interface IShape;
@@ -89,7 +91,7 @@ SectionOutline UprightSection(SectionOutline outline);
 std::optional<SectionOutline> CutGirderSection(const Mesh& mesh, const Eigen::Vector2d& start, const Eigen::Vector2d& end, double fraction);
 
 // The outline of a WBFL shape (e.g. a girder library entry's section), moved to section coordinates
-SectionOutline GetShapeOutline(IShape* pShape);
+SectionOutline GetShapeOutline(const WBFL::Geometry::Shape& shape);
 
 // The outline of a girder library entry's section, or nullopt if its beam factory can't make one
 std::optional<SectionOutline> GetLibraryEntryOutline(const GirderLibraryEntry* pEntry);
