@@ -232,7 +232,7 @@ WBFL::EAF::Broker::LoadResult CIfcExtensionAgent::Load(WBFL::System::IStructured
    return WBFL::EAF::Broker::LoadResult::Success;
 }
 
-bool CIfcExtensionAgent::Save(WBFL::System::IStructuredSave* pStrSave)
+void CIfcExtensionAgent::Save(WBFL::System::IStructuredSave* pStrSave)
 {
    // version 2 adds the mapping tables and version 3 the round trip registry. A project that has neither is saved as
    // version 1, as before
@@ -248,13 +248,12 @@ bool CIfcExtensionAgent::Save(WBFL::System::IStructuredSave* pStrSave)
    if (bRoundTrip)
       m_RoundTripRegistry.Save(pStrSave);
    pStrSave->EndUnit();
-   return true;
 }
 
 ////////////////////////////////////////////////////////////////////
 // IAgentUIIntegration
 
-bool CIfcExtensionAgent::IntegrateWithUI(bool bIntegrate)
+void CIfcExtensionAgent::IntegrateWithUI(bool bIntegrate)
 {
    if ( bIntegrate )
    {
@@ -274,8 +273,6 @@ bool CIfcExtensionAgent::IntegrateWithUI(bool bIntegrate)
       GET_IFACE(IEAFTransactions,pTransactions);
       pTransactions->LeaveEdits(m_Input);
    }
-
-   return true;
 }
 
 void CIfcExtensionAgent::CreateMenus()

@@ -77,11 +77,11 @@ public:
 // IAgentPersist
 public:
    WBFL::EAF::Broker::LoadResult Load(WBFL::System::IStructuredLoad* pStrLoad) override;
-   bool Save(WBFL::System::IStructuredSave* pStrSave) override;
+   void Save(WBFL::System::IStructuredSave* pStrSave) override;
 
 // IAgentUIIntegration
 public:
-   bool IntegrateWithUI(bool bIntegrate) override;
+   void IntegrateWithUI(bool bIntegrate) override;
 
 // IGeoreferencing
 public:
