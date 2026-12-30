@@ -149,9 +149,7 @@ double get_pier_station(std::shared_ptr<WBFL::EAF::Broker> pBroker,ifcopenshell:
 
          Eigen::Vector3d center_point = 0.5 * (vmin + vmax);
 
-         CComPtr<IPoint2d> pnt;
-         pnt.CoCreateInstance(CLSID_Point2d);
-         pnt->Move(center_point.x(), center_point.y());
+         const WBFL::Geometry::Point2d pnt(center_point.x(), center_point.y());
 
          GET_IFACE2(pBroker, IRoadway, pAlignment);
          Float64 station, offset;
@@ -329,11 +327,10 @@ namespace
    std::vector<SupportLine> find_support_lines(std::shared_ptr<WBFL::EAF::Broker> pBroker, ifcopenshell::file& file, const std::vector<GirderCenterline>& girders, size_t& nGirderEnds, size_t& nBearings)
    {
       GET_IFACE2(pBroker, IRoadway, pAlignment);
-      CComPtr<IPoint2d> point;
-      point.CoCreateInstance(CLSID_Point2d);
+      WBFL::Geometry::Point2d point;
       auto station_and_offset = [&](const Eigen::Vector2d& p)
          {
-            point->Move(p.x(), p.y());
+            point.Move(p.x(), p.y());
             Float64 station, offset;
             pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
             return std::make_pair(station, offset);
@@ -465,11 +462,10 @@ std::vector<Support> locate_supports(std::shared_ptr<WBFL::EAF::Broker> pBroker,
    // put each part at the line nearest the elements in it (or its referent station), within half the distance to the
    // next line
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   point.CoCreateInstance(CLSID_Point2d);
+   WBFL::Geometry::Point2d point;
    auto station_at = [&](const Eigen::Vector2d& p)
       {
-         point->Move(p.x(), p.y());
+         point.Move(p.x(), p.y());
          Float64 station, offset;
          pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
          return station;
@@ -942,10 +938,8 @@ namespace
    std::_tstring orientation_string(std::shared_ptr<WBFL::EAF::Broker> pBroker, Float64 station, const Eigen::Vector2d& direction)
    {
       GET_IFACE2(pBroker, IRoadway, pAlignment);
-      CComPtr<IDirection> normal;
-      pAlignment->GetBearingNormal(station, &normal); // normal to the right
-      Float64 angle;
-      normal->get_Value(&angle);
+      auto normal = pAlignment->GetBearingNormal(station); // normal to the right
+      Float64 angle = normal.GetValue();
       Float64 left_normal = angle + M_PI;
 
       Float64 skew = atan2(direction.y(), direction.x()) - left_normal;
@@ -1009,10 +1003,8 @@ std::vector<Eigen::Vector2d> set_pier_orientation(std::shared_ptr<WBFL::EAF::Bro
       os << LABEL_PIER_EX(bridge_desc.GetPier(pierIdx)->IsAbutment(), pierIdx) << _T(" orientation ");
       if (sources.empty())
       {
-         CComPtr<IDirection> normal;
-         pAlignment->GetBearingNormal(pier_stations[pierIdx], &normal);
-         Float64 angle;
-         normal->get_Value(&angle);
+         auto normal = pAlignment->GetBearingNormal(pier_stations[pierIdx]);
+         Float64 angle = normal.GetValue();
          direction = Eigen::Vector2d(cos(angle), sin(angle));
          bridge_desc.GetPier(pierIdx)->SetOrientation(_T("NORMAL"));
          os << _T("NORMAL (assumed, no referent direction, bearings, or girder ends to determine it)");
@@ -1056,10 +1048,8 @@ void set_end_distance_and_bearing_offset(std::shared_ptr<WBFL::EAF::Broker> pBro
       auto* pPier = bridge_desc.GetPier(pierIdx);
 
       // CL pier: through the alignment at the pier station
-      CComPtr<IPoint2d> point;
-      pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::PlanCoordinateType::pcGlobal, &point);
-      Float64 x, y;
-      point->Location(&x, &y);
+      auto point = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::PlanCoordinateType::pcGlobal);
+      auto [x,y] = point.GetLocation();
       Eigen::Vector2d pier_point(x, y);
 
       // normal to the CL pier, pointing into the span
@@ -1216,9 +1206,7 @@ void set_boundary_conditions(std::shared_ptr<WBFL::EAF::Broker> pBroker, ifcopen
       }
 
       nIntermediate++;
-      CComPtr<IPoint2d> center;
-      center.CoCreateInstance(CLSID_Point2d);
-      center->Move(diaphragm.center.x(), diaphragm.center.y());
+      const WBFL::Geometry::Point2d center(diaphragm.center.x(), diaphragm.center.y());
       Float64 station, offset;
       pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, center, &station, &offset);
       for (SpanIndexType spanIdx = 0; spanIdx + 1 < pier_stations.size(); spanIdx++)
@@ -1249,17 +1237,13 @@ void set_boundary_conditions(std::shared_ptr<WBFL::EAF::Broker> pBroker, ifcopen
          continue;
 
       // CL pier: through the alignment at the pier station, with the normal pointing ahead on station
-      CComPtr<IPoint2d> point;
-      pAlignment->GetPoint(pier_stations[pierIdx], 0.0, nullptr, pgsTypes::PlanCoordinateType::pcGlobal, &point);
-      Float64 px, py;
-      point->Location(&px, &py);
+      auto point = pAlignment->GetPoint(pier_stations[pierIdx], 0.0, std::nullopt, pgsTypes::PlanCoordinateType::pcGlobal);
+      auto [px,py] = point.GetLocation();
       Eigen::Vector2d pier_point(px, py);
       const auto& pier_line = pier_directions[pierIdx];
       Eigen::Vector2d normal(-pier_line.y(), pier_line.x());
-      CComPtr<IDirection> alignment_direction;
-      pAlignment->GetBearing(pier_stations[pierIdx], &alignment_direction);
-      Float64 direction;
-      alignment_direction->get_Value(&direction);
+      auto alignment_direction = pAlignment->GetBearing(pier_stations[pierIdx]);
+      Float64 direction = alignment_direction.GetValue();
       if (normal.dot(Eigen::Vector2d(cos(direction), sin(direction))) < 0)
          normal = -normal;
 

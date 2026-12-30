@@ -124,11 +124,10 @@ void select_structure(std::shared_ptr<WBFL::EAF::Broker> pBroker, ifcopenshell::
    pProgress->UpdateMessage(_T("Looking for structures side by side"));
 
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   point.CoCreateInstance(CLSID_Point2d);
+   WBFL::Geometry::Point2d point;
    auto station_and_offset = [&](Float64 x, Float64 y)
       {
-         point->Move(x, y);
+         point.Move(x, y);
          Float64 station, offset;
          pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
          return std::make_pair(station, offset);

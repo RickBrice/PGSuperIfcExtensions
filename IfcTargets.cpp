@@ -51,10 +51,8 @@ namespace
    Float64 pier_skew(std::shared_ptr<WBFL::EAF::Broker> pBroker, PierIndexType pierIdx)
    {
       GET_IFACE2(pBroker, IBridge, pBridge);
-      CComPtr<IAngle> angle;
-      pBridge->GetPierSkew(pierIdx, &angle);
-      Float64 skew;
-      angle->get_Value(&skew);
+      auto angle = pBridge->GetPierSkew(pierIdx);
+      Float64 skew = angle.GetValue();
       return skew;
    }
 
@@ -70,18 +68,14 @@ namespace
    std::pair<Float64, Float64> slab_outline(std::shared_ptr<WBFL::EAF::Broker> pBroker)
    {
       GET_IFACE2(pBroker, IBridge, pBridge);
-      CComPtr<IPoint2dCollection> points;
-      pBridge->GetSlabPerimeter(50/*points along each edge*/, pgsTypes::pcGlobal, &points);
+      auto points = pBridge->GetSlabPerimeter(50/*points along each edge*/, pgsTypes::pcGlobal);
 
-      IndexType nPoints;
-      points->get_Count(&nPoints);
+      IndexType nPoints = points.size();
       std::vector<std::pair<Float64, Float64>> xy;
       for (IndexType i = 0; i < nPoints; i++)
       {
-         CComPtr<IPoint2d> point;
-         points->get_Item(i, &point);
-         Float64 x, y;
-         point->Location(&x, &y);
+         auto point = points[i];
+         auto [x,y] = point.GetLocation();
          xy.emplace_back(x, y);
       }
 
@@ -387,10 +381,8 @@ const std::vector<TargetDef>& GetTargetDefs()
             if (!pBarrier)
                return ExportValue::NoValue();
 
-            CComPtr<IPoint2dCollection> points;
-            pBarrier->GetBarrierPoints(&points);
-            IndexType nPoints;
-            points->get_Count(&nPoints);
+            const auto points = pBarrier->GetBarrierPoints();
+            IndexType nPoints = points.size();
             if (nPoints == 0)
                return ExportValue::NoValue();
 
@@ -398,10 +390,8 @@ const std::vector<TargetDef>& GetTargetDefs()
             Float64 ymax = std::numeric_limits<Float64>::lowest();
             for (IndexType i = 0; i < nPoints; i++)
             {
-               CComPtr<IPoint2d> point;
-               points->get_Item(i, &point);
-               Float64 y;
-               point->get_Y(&y);
+               auto point = points[i];
+               Float64 y = point.Y();
                ymax = std::max(ymax, y);
             }
             return ExportValue(ymax);

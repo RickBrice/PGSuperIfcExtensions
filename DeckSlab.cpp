@@ -189,8 +189,7 @@ EdgeProfile simplify_edge(const EdgeProfile& edge, double tolerance)
 EdgeProfile get_edge_profile(std::shared_ptr<WBFL::EAF::Broker> pBroker, const Wire& wire)
 {
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   point.CoCreateInstance(CLSID_Point2d);
+   WBFL::Geometry::Point2d point;
 
    std::set<int> vertices;
    for (const auto& e : wire.edges)
@@ -202,7 +201,7 @@ EdgeProfile get_edge_profile(std::shared_ptr<WBFL::EAF::Broker> pBroker, const W
    EdgeProfile edge;
    for (auto v : vertices)
    {
-      point->Move(wire.verts[v].x(), wire.verts[v].y());
+      point.Move(wire.verts[v].x(), wire.verts[v].y());
       Float64 station, offset;
       pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
       edge.emplace_back(station, offset);
@@ -522,20 +521,16 @@ namespace
       TransverseLine(std::shared_ptr<WBFL::EAF::Broker> pBroker, Float64 station)
       {
          GET_IFACE2(pBroker, IRoadway, pAlignment);
-         CComPtr<IPoint2d> point;
-         pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::PlanCoordinateType::pcGlobal, &point);
-         Float64 x, y;
-         point->Location(&x, &y);
+         auto point = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::PlanCoordinateType::pcGlobal);
+         auto [x,y] = point.GetLocation();
          m_Origin = Eigen::Vector2d(x, y);
 
-         CComPtr<IDirection> normal;
-         pAlignment->GetBearingNormal(station, &normal);
-         Float64 angle;
-         normal->get_Value(&angle);
+         auto normal = pAlignment->GetBearingNormal(station);
+         Float64 angle = normal.GetValue();
          m_Direction = Eigen::Vector2d(cos(angle), sin(angle));
 
          // make the direction point to the right, the direction of positive offsets
-         point->Move(m_Origin.x() + m_Direction.x(), m_Origin.y() + m_Direction.y());
+         point.Move(m_Origin.x() + m_Direction.x(), m_Origin.y() + m_Direction.y());
          Float64 s, offset;
          pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &s, &offset);
          if (offset < 0)

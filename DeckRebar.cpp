@@ -180,11 +180,10 @@ void import_deck_rebar(std::shared_ptr<WBFL::EAF::Broker> pBroker, ifcopenshell:
    }
 
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   point.CoCreateInstance(CLSID_Point2d);
+   WBFL::Geometry::Point2d point;
    auto station_and_offset = [&](const Eigen::Vector3d& p)
       {
-         point->Move(p.x(), p.y());
+         point.Move(p.x(), p.y());
          Float64 station, offset;
          pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
          return std::make_pair(station, offset);

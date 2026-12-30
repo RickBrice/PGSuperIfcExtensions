@@ -49,8 +49,6 @@ private:
    RoadwaySectionData m_RoadwaySectionData;
    bool m_bAlignmentStarted;
    int m_ProfileState; // -1 = not yet started, 0 = started, but grade not determined, 1 = first point established
-   CComPtr<ICogoEngine> m_CogoEngine;
-   CComPtr<IGeomUtil2d> m_GeomUtil;
 
    CIfcImporter::ImportResult InitAlignmentParameters(ifcopenshell::file& file);
    IfcSchema::IfcAlignment GetAlignment(ifcopenshell::file& file);
@@ -75,9 +73,11 @@ private:
    // adds a parabolic curve to the profile
    void OnParabolicSegment(Float64 startStation, IfcSchema::IfcAlignmentVerticalSegment pParaCurve);
 
-   void GetCurvePoints(IfcSchema::IfcAlignmentHorizontalSegment pCurve, IPoint2d** ppStart, IPoint2d** ppPI, IPoint2d** ppEnd, IPoint2d** ppCenter);
+   struct CurvePoints { WBFL::Geometry::Point2d Start, PI, End, Center; };
+   CurvePoints GetCurvePoints(IfcSchema::IfcAlignmentHorizontalSegment pCurve);
 
-   void GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSegment pSpiral, IPoint2d** ppStart, IPoint2d** ppPI, IPoint2d** ppEnd);
+   struct SpiralPoints { WBFL::Geometry::Point2d Start, PI, End; };
+   SpiralPoints GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSegment pSpiral);
 
    void CheckSpiralType(IfcSchema::IfcAlignmentHorizontalSegment pSpiral);
 

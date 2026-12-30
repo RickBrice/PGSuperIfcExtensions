@@ -161,13 +161,10 @@ std::pair<typename Schema::IfcCurveSegment, typename Schema::IfcAlignmentSegment
    return { curve_segment, alignment_segment };
 }
 
-CComPtr<IPoint2d> GetAlignmentStartPoint(std::shared_ptr<WBFL::EAF::Broker> pBroker,Float64* pStation,Float64* pElevation,Float64* pGrade)
+inline WBFL::Geometry::Point2d GetAlignmentStartPoint(std::shared_ptr<WBFL::EAF::Broker> pBroker,Float64* pStation,Float64* pElevation,Float64* pGrade)
 {
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> startPoint;
-   pAlignment->GetStartPoint(2, pStation, pElevation,pGrade, &startPoint);
-
-   return startPoint;
+   return pAlignment->GetStartPoint(2, pStation, pElevation, pGrade);
 }
 
 template <typename Schema>
@@ -181,26 +178,20 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
 
    // loop over all the horizontal curves
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> prevPoint = startPoint;
+   WBFL::Geometry::Point2d prevPoint = startPoint;
    Float64 curr_direction = 0.0; // direction of travel at prevPoint - tracked so the terminator segment (below) is always tangent with whatever real segment precedes it, even when it coincides exactly with the end of the alignment
    IndexType nHCurves = pAlignment->GetCurveCount();
    for (IndexType i = 0; i < nHCurves; i++)
    {
-      CComPtr<ICompoundCurve> curve;
-      pAlignment->GetCurve(i, pgsTypes::pcGlobal, &curve);
-
-      CComPtr<IPoint2d> pntTS;
-      curve->get_TS(&pntTS);
+      const auto curve = pAlignment->GetCurve(i, pgsTypes::pcGlobal);
+      const auto pntTS = curve->GetTS();
 
       // create a line segment from end of previous alignment segment to the start of this curve
-      if (pntTS->SameLocation(prevPoint) == S_FALSE)
+      if (pntTS != prevPoint)
       {
          GET_IFACE2(pBroker, IGeometry, pGeometry);
-         Float64 dist;
-         CComPtr<IDirection> direction;
-         pGeometry->Inverse(prevPoint, pntTS, &dist, &direction);
-         Float64 angle;
-         direction->get_Value(&angle);
+         const auto [dist, direction] = pGeometry->Inverse(prevPoint, pntTS);
+         const Float64 angle = direction.GetValue();
 
          auto ifc_prev_point = ConvertPoint<Schema>(file, prevPoint);
          auto [geometry_segment, business_segment] = create_tangent<Schema>(file, ifc_prev_point, angle, dist, options);
@@ -213,23 +204,16 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
 
       // create this horizontal curve
 
-      std::array<Float64, 2> Lspiral;
-      curve->get_SpiralLength(spEntry, &Lspiral[spEntry]);
-      curve->get_SpiralLength(spExit, &Lspiral[spExit]);
-
-      Float64 Lc;
-      curve->get_CurveLength(&Lc);
-
-      Float64 R;
-      curve->get_Radius(&R);
+      const Float64 entrySpiralLength = curve->GetSpiralLength(WBFL::COGO::CompoundCurve::SpiralLocation::Entry);
+      const Float64 exitSpiralLength = curve->GetSpiralLength(WBFL::COGO::CompoundCurve::SpiralLocation::Exit);
+      const Float64 Lc = curve->GetCurveLength();
+      const Float64 R = curve->GetRadius();
 
       CHECK(0 < R); // need to deal with zero radius curves, which gives us an angle point in the alignment
 
-      CurveDirectionType curve_direction;
-      curve->get_Direction(&curve_direction);
-      bool bIsCCW = (curve_direction == cdLeft) ? true : false;
+      const bool bIsCCW = (curve->GetCurveDirection() == WBFL::COGO::CurveDirection::Left);
 
-      if (0.0 < Lspiral[spEntry])
+      if (0.0 < entrySpiralLength)
       {
          // there is an entry spiral
 
@@ -237,12 +221,9 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
          auto ifc_ts = ConvertPoint<Schema>(file, pntTS);
 
          // tangent to spiral is the back tangent of the full curve
-         CComPtr<IDirection> bkTangentBrg;
-         curve->get_BkTangentBrg(&bkTangentBrg);
-         Float64 bk_tangent_direction;
-         bkTangentBrg->get_Value(&bk_tangent_direction);
+         const Float64 bk_tangent_direction = curve->GetBackTangentBearing().GetValue();
 
-         auto [geometry_segment, business_segment] = create_entry_spiral<Schema>(file, ifc_ts, bk_tangent_direction, (bIsCCW ? 1.0 : -1.0) * R, Lspiral[spEntry], options);
+         auto [geometry_segment, business_segment] = create_entry_spiral<Schema>(file, ifc_ts, bk_tangent_direction, (bIsCCW ? 1.0 : -1.0) * R, entrySpiralLength, options);
          alignment_segments.push_back(business_segment);
          if (geometry_segment)
          {
@@ -255,15 +236,10 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
       //
 
       // curve starts at the Spiral-to-Curve point
-      CComPtr<IPoint2d> sc;
-      curve->get_SC(&sc);
-      auto ifc_sc = ConvertPoint<Schema>(file, sc);
+      auto ifc_sc = ConvertPoint<Schema>(file, curve->GetSC());
 
       // tanget at the start is for the circular curve, not the full curve
-      CComPtr<IDirection> bkTangentBrgCurve;
-      curve->get_CurveBkTangentBrg(&bkTangentBrgCurve);
-      Float64 bk_tangent_direction_curve;
-      bkTangentBrgCurve->get_Value(&bk_tangent_direction_curve);
+      const Float64 bk_tangent_direction_curve = curve->GetCurveBackTangentBearing().GetValue();
 
       auto [geometry_segment, business_segment] = create_hcurve<Schema>(file, ifc_sc, bk_tangent_direction_curve, (bIsCCW ? 1.0 : -1.0) * R, Lc, options);
       alignment_segments.push_back(business_segment);
@@ -272,21 +248,16 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
          curve_segments.push_back(geometry_segment);
       }
 
-      if (0.0 < Lspiral[spExit])
+      if (0.0 < exitSpiralLength)
       {
          // there is an exit spiral
 
          // spiral starts at the Curve to Spiral point (CS)
-         CComPtr<IPoint2d> pntCS;
-         curve->get_CS(&pntCS);
-         auto ifc_cs = ConvertPoint<Schema>(file, pntCS);
+         auto ifc_cs = ConvertPoint<Schema>(file, curve->GetCS());
 
-         CComPtr<IDirection> fwdTangentBrgCurve;
-         curve->get_CurveFwdTangentBrg(&fwdTangentBrgCurve); // forward tangent of curve is start tangent to exit spiral
-         Float64 fwd_tangent_direction_curve;
-         fwdTangentBrgCurve->get_Value(&fwd_tangent_direction_curve);
+         const Float64 fwd_tangent_direction_curve = curve->GetCurveForwardTangentBearing().GetValue(); // forward tangent of curve is start tangent to exit spiral
 
-         auto [geometry_segment, business_segment] = create_exit_spiral<Schema>(file, ifc_cs, fwd_tangent_direction_curve, (bIsCCW ? 1.0 : -1.0) * R, Lspiral[spExit], options);
+         auto [geometry_segment, business_segment] = create_exit_spiral<Schema>(file, ifc_cs, fwd_tangent_direction_curve, (bIsCCW ? 1.0 : -1.0) * R, exitSpiralLength, options);
          alignment_segments.push_back(business_segment);
          if (geometry_segment)
          {
@@ -295,30 +266,23 @@ void CreateHorizontalAlignment(hierarchy_helper<Schema>& file, std::shared_ptr<W
       }
 
       // end of this curve (Spiral to Tangent, ST) becomes previous point for next alignment segment
-      prevPoint.Release();
-      curve->get_ST(&prevPoint);
+      prevPoint = curve->GetST();
 
       // direction of travel leaving this curve (including its exit spiral, if any)
-      CComPtr<IDirection> fwdTangentBrg;
-      curve->get_FwdTangentBrg(&fwdTangentBrg);
-      fwdTangentBrg->get_Value(&curr_direction);
+      curr_direction = curve->GetForwardTangentBearing().GetValue();
    }
 
    // build a linear segment from end of previous alignment segment to the end of the alignment
    Float64 endStation, endElevation, endGrade;
-   CComPtr<IPoint2d> endPoint;
-   pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade, &endPoint);
+   const auto endPoint = pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade);
    auto ifc_end_point = ConvertPoint<Schema>(file, endPoint);
 
-   if (prevPoint->SameLocation(endPoint) == S_FALSE)
+   if (prevPoint != endPoint)
    {
       // end the alignment with a line segment
       GET_IFACE2(pBroker, IGeometry, pGeometry);
-      Float64 dist;
-      CComPtr<IDirection> direction;
-      pGeometry->Inverse(prevPoint, endPoint, &dist, &direction);
-      Float64 angle;
-      direction->get_Value(&angle);
+      const auto [dist, direction] = pGeometry->Inverse(prevPoint, endPoint);
+      const Float64 angle = direction.GetValue();
       curr_direction = angle; // continuing straight from this line, so the terminator below is tangent with it
 
       auto ifc_prev_point = ConvertPoint<Schema>(file, prevPoint);
@@ -396,19 +360,11 @@ void CreateVerticalProfile(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL:
    IndexType nVCurves = pAlignment->GetVertCurveCount();
    for (IndexType i = 0; i < nVCurves; i++)
    {
-      CComPtr<IVerticalCurve> curve;
-      pAlignment->GetVertCurve(i, &curve);
+      const auto curve = pAlignment->GetVertCurve(i);
 
-      CComPtr<IProfilePoint> startPoint;
-      curve->get_BVC(&startPoint);
-      CComPtr<IStation> station;
-      startPoint->get_Station(&station);
-      Float64 start_height;
-      startPoint->get_Elevation(&start_height);
-      ZoneIndexType zoneIdx;
-      Float64 start_dist_along;
-      station->GetStation(&zoneIdx, &start_dist_along);
-      start_dist_along -= startStation;
+      const auto bvc = curve->GetBVC();
+      const Float64 start_height = bvc.GetElevation();
+      const Float64 start_dist_along = bvc.GetStation().GetValue() - startStation;
 #pragma Reminder("How to deal with station equations?") // see IfcReferent
 
       if (!IsEqual(prev_end_dist_along, start_dist_along))
@@ -423,24 +379,16 @@ void CreateVerticalProfile(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL:
          }
       }
 
-      Float64 l1, l2;
-      curve->get_L1(&l1);
-      curve->get_L2(&l2);
+      const Float64 l1 = curve->GetL1();
+      const Float64 l2 = curve->GetL2();
+      const Float64 start_gradient = curve->GetEntryGrade();
+      const Float64 end_gradient = curve->GetExitGrade();
       if (!IsEqual(l1, l2) && !IsZero(l2))
       {
          // compound vertical curve
-         CComPtr<IProfilePoint> pviPoint;
-         curve->get_PVI(&pviPoint);
-         CComPtr<IStation> pviStation;
-         pviPoint->get_Station(&pviStation);
-         Float64 pviElevation;
-         curve->Elevation(CComVariant(pviStation), &pviElevation);
-         Float64 pviGrade;
-         curve->Grade(CComVariant(pviStation), &pviGrade);
-
-         Float64 start_gradient, end_gradient;
-         curve->get_EntryGrade(&start_gradient);
-         curve->get_ExitGrade(&end_gradient);
+         const auto pviStation = curve->GetPVI().GetStation();
+         const Float64 pviElevation = curve->GetElevation(pviStation); // on the curve
+         const Float64 pviGrade = curve->GetGrade(pviStation);
 
          auto [geometry_segment1, business_segment1] = create_vcurve<Schema>(file, start_dist_along, start_height, start_gradient, pviGrade, l1, options);
          profile_segments.push_back(business_segment1);
@@ -458,12 +406,7 @@ void CreateVerticalProfile(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL:
       }
       else
       {
-         Float64 horizontal_length;
-         CComQIPtr<IProfileElement> element(curve);
-         element->GetLength(&horizontal_length);
-         Float64 start_gradient, end_gradient;
-         curve->get_EntryGrade(&start_gradient);
-         curve->get_ExitGrade(&end_gradient);
+         const Float64 horizontal_length = curve->GetLength();
 
          if (IsEqual(start_gradient, end_gradient))
          {
@@ -487,20 +430,15 @@ void CreateVerticalProfile(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL:
       }
 
       // setup parameters for next loop
-      CComPtr<IProfilePoint> evc;
-      curve->get_EVC(&evc);
-      CComPtr<IStation> evcStation;
-      evc->get_Station(&evcStation);
-      evcStation->GetStation(&zoneIdx, &prev_end_dist_along);
-      prev_end_dist_along -= startStation;
-      evc->get_Elevation(&prev_end_height);
-      curve->get_ExitGrade(&prev_end_gradient);
+      const auto evc = curve->GetEVC();
+      prev_end_dist_along = evc.GetStation().GetValue() - startStation;
+      prev_end_height = evc.GetElevation();
+      prev_end_gradient = end_gradient;
 #pragma Reminder("How to deal with station equations?") // see IfcReferent
    }
 
    Float64 endStation, endElevation, endGrade;
-   CComPtr<IPoint2d> endPoint;
-   pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade, &endPoint);
+   const auto endPoint = pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade);
    if (!IsEqual(prev_end_dist_along, endStation))
    {
       // create a linear segment between the last profile element and the end of the alignment
@@ -743,12 +681,10 @@ void CreatePolylineAlignmentRepresentation(
    GET_IFACE2(pBroker, IRoadway, pAlignment);
 
    Float64 startStation, startElevation, startGrade;
-   CComPtr<IPoint2d> startPoint;
-   pAlignment->GetStartPoint(2, &startStation, &startElevation, &startGrade, &startPoint);
+   const auto startPoint = pAlignment->GetStartPoint(2, &startStation, &startElevation, &startGrade);
 
    Float64 endStation, endElevation, endGrade;
-   CComPtr<IPoint2d> endPoint;
-   pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade, &endPoint);
+   const auto endPoint = pAlignment->GetEndPoint(2, &endStation, &endElevation, &endGrade);
 
    IndexType nAlignmentPoints = 100;
    Float64 stationInc = (endStation - startStation) / (nAlignmentPoints + 1);
@@ -757,10 +693,7 @@ void CreatePolylineAlignmentRepresentation(
    {
       Float64 offset = 0.0;
       Float64 station = startStation + i * stationInc;
-      CComPtr<IPoint2d> pnt;
-      pAlignment->GetPoint(station, offset, nullptr /*normal offset*/, pgsTypes::pcGlobal, &pnt);
-      Float64 x, y;
-      pnt->Location(&x, &y);
+      const auto [x, y] = pAlignment->GetPoint(station, offset, std::nullopt /*normal offset*/, pgsTypes::pcGlobal).GetLocation();
       Float64 z = pAlignment->GetElevation(station, offset);
 
       points.push_back(file.create<typename Schema::IfcCartesianPoint>().initialize(std::vector<Float64>{x, y, z}));

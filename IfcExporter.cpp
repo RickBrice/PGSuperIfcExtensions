@@ -92,18 +92,16 @@ SegmentIDType GetSegmentID(std::shared_ptr<WBFL::EAF::Broker> pBroker, const CSe
    return pIBridgeDesc->GetPrecastSegmentData(segmentKey)->GetID();
 }
 
-int GetVertexOrdering(IShape* pShape)
+int GetVertexOrdering(const WBFL::Geometry::Shape& shape)
 {
     Float64 area;
 
     // Initialize and check for null polygon.
     area = 0;
 
-    CComPtr<IPoint2dCollection> points;
-    pShape->get_PolyPoints(&points);
+    auto points = shape.GetPolyPoints();
 
-    IndexType cPoints;
-    points->get_Count(&cPoints);
+    IndexType cPoints = points.size();
 
     if (cPoints < 3)
     {
@@ -125,14 +123,14 @@ int GetVertexOrdering(IShape* pShape)
 
     while (loop)
     {
-        CComPtr<IPoint2d> p0;
-        CComPtr<IPoint2d> p1;
+        WBFL::Geometry::Point2d p0;
+        WBFL::Geometry::Point2d p1;
 
-        points->get_Item(idx0, &p0);
-        points->get_Item(idx1, &p1);
+        p0 = points[idx0];
+        p1 = points[idx1];
 
-        p0->Location(&x0, &y0);
-        p1->Location(&x1, &y1);
+        std::tie(x0,y0) = p0.GetLocation();
+        std::tie(x1,y1) = p1.GetLocation();
 
         dx = x1 - x0;
         dy = y1 - y0;
@@ -160,12 +158,12 @@ int GetVertexOrdering(IShape* pShape)
                 idx1 = 0;
 
                 // check if extra loop is required for closure
-                CComPtr<IPoint2d> pStart;
-                CComPtr<IPoint2d> pEnd;
-                points->get_Item(idx1, &pStart);
-                points->get_Item(idx0, &pEnd);
+                WBFL::Geometry::Point2d pStart;
+                WBFL::Geometry::Point2d pEnd;
+                pStart = points[idx1];
+                pEnd = points[idx0];
 
-                if (pStart->SameLocation(pEnd) == S_FALSE)
+                if (pStart != pEnd)
                 {
                     // one more loop to close poly
                     last_round = true;
@@ -190,19 +188,17 @@ int GetVertexOrdering(IShape* pShape)
 }
 
 template <typename Schema>
-typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, IPoint2dCollection* polyPoints)
+typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, const std::vector<WBFL::Geometry::Point2d>& polyPoints)
 {
    std::vector<typename Schema::IfcCartesianPoint> points;
-   IndexType nPoints;
-   polyPoints->get_Count(&nPoints);
+   IndexType nPoints = polyPoints.size();
 
    if (nPoints < 3)
       return {}; // there must be at least 3 points in the cross section or this isn't a polygon cross section
 
    for (IndexType idx = 0; idx < nPoints; idx++)
    {
-      CComPtr<IPoint2d> point;
-      polyPoints->get_Item(idx, &point);
+      auto point = polyPoints[idx];
       points.push_back(ConvertPoint<Schema>(file, point, true/*mirror about Y axis*/));
    }
 
@@ -210,28 +206,26 @@ typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, IPoint2
 }
 
 template <typename Schema>
-typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, IShape* shape, const CIfcExportOptions& options,double cut_angle = PI_OVER_2)
+typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, const WBFL::Geometry::Shape& shape, const CIfcExportOptions& options,double cut_angle = PI_OVER_2)
 {
-   CComPtr<IPoint2dCollection> polyPoints;
-   shape->get_PolyPoints(&polyPoints);
+   auto polyPoints = shape.GetPolyPoints();
 
    if (GetVertexOrdering(shape) == COUNTERCLOCKWISE)
    {
-      polyPoints->Reverse();
+      std::reverse(polyPoints.begin(), polyPoints.end());
    }
 
    std::vector<typename Schema::IfcCartesianPoint> points;
-   IndexType nPoints;
-   polyPoints->get_Count(&nPoints);
+   IndexType nPoints = polyPoints.size();
 
    if (nPoints < 3)
       return {}; // there must be at least 3 points in the cross section or this isn't a polygon cross section
 
    // polygon must be closed and it must be closed by reference, not different points at same location
-   CComPtr<IPoint2d> first, last;
-   polyPoints->get_Item(0, &first);
-   polyPoints->get_Item(nPoints - 1, &last);
-   if (first->SameLocation(last) == S_OK)
+   WBFL::Geometry::Point2d first, last;
+   first = polyPoints[0];
+   last = polyPoints[nPoints - 1];
+   if (first == last)
    {
       // first and last point are at same location so polyPoints is a closed polygon
       // reduce the number of points traversed by 1 so points is open
@@ -240,15 +234,13 @@ typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, IShape*
 
    for (IndexType idx = 0; idx < nPoints; idx++)
    {
-      CComPtr<IPoint2d> point;
-      polyPoints->get_Item(idx, &point);
+      auto point = polyPoints[idx];
 
       double x, y;
-      point->Location(&x, &y);
+      std::tie(x,y) = point.GetLocation();
       x /= sin(cut_angle);
-      CComPtr<IPoint2d> new_point;
-      new_point.CoCreateInstance(CLSID_Point2d);
-      new_point->Move(x, y);
+      WBFL::Geometry::Point2d new_point;
+      new_point.Move(x, y);
 
       points.push_back(ConvertPoint<Schema>(file, new_point,true/*mirror about Y axis*/));
    }
@@ -280,30 +272,19 @@ typename Schema::IfcCurve CreatePolyline(hierarchy_helper<Schema>& file, IShape*
 
 // The outer outline of a girder's section (without voids), oriented and in girder section coordinates (origin at the top
 // of the CL girder, x to the right looking ahead along the girder, y up), as the girder solids are exported
-CComPtr<IShape> GetGirderSectionShape(std::shared_ptr<IShapes> pShapes, const pgsPointOfInterest& poi, IntervalIndexType intervalIdx)
+std::shared_ptr<const WBFL::Geometry::Shape> GetGirderSectionShape(std::shared_ptr<IShapes> pShapes, const pgsPointOfInterest& poi, IntervalIndexType intervalIdx)
 {
-   CComPtr<IShape> shape;
    IndexType gdrIdx, slabIdx;
-   pShapes->GetSegmentShape(intervalIdx, poi, true/*orient*/, pgsTypes::scGirder, &shape, &gdrIdx, &slabIdx);
+   auto shape = pShapes->GetSegmentShape(intervalIdx, poi, true/*orient*/, pgsTypes::scGirder, &gdrIdx, &slabIdx);
 
-   CComQIPtr<ICompositeShape> composite(shape);
-   CComPtr<ICompositeShapeItem> shapeItem;
-   composite->get_Item(gdrIdx, &shapeItem);
+   auto composite = std::dynamic_pointer_cast<const WBFL::Geometry::CompositeShape>(shape);
+   CHECK(composite); // the shape is composite when the index of the girder is requested
+   std::shared_ptr<const WBFL::Geometry::Shape> gdrShape = composite->GetShape(gdrIdx);
 
-   CComPtr<IShape> gdrShape;
-   CComPtr<IShape> _gdrShape;
-   shapeItem->get_Shape(&_gdrShape);
-   CComQIPtr<ICompositeShape> compGdrShape(_gdrShape);
-   if (compGdrShape)
-   {
-      CComPtr<ICompositeShapeItem> compItem;
-      compGdrShape->get_Item(0, &compItem);
-      compItem->get_Shape(&gdrShape);
-   }
-   else
-   {
-      gdrShape = _gdrShape;
-   }
+   // a girder with voids is a composite shape, its first shape is the outline
+   if (auto compGdrShape = std::dynamic_pointer_cast<const WBFL::Geometry::CompositeShape>(gdrShape))
+      return compGdrShape->GetShape(0);
+
    return gdrShape;
 }
 
@@ -312,7 +293,7 @@ typename Schema::IfcProfileDef CreateSectionProfile(hierarchy_helper<Schema>& fi
 {
    auto gdrShape = GetGirderSectionShape(pShapes, poi, intervalIdx);
 
-   auto polyline = CreatePolyline<Schema>(file, gdrShape, options, cut_angle);
+   auto polyline = CreatePolyline<Schema>(file, *gdrShape, options, cut_angle);
    auto girder_section = file.create<typename Schema::IfcArbitraryClosedProfileDef>().initialize(Schema::IfcProfileTypeEnum::IfcProfileType_AREA, std::string("CrossSectionProfile"), polyline);
 
    return girder_section;
@@ -376,16 +357,12 @@ void CreateStrands(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Br
    const CSegmentKey& segmentKey(poiStart.GetSegmentKey());
 
    GET_IFACE2(pBroker, IBridge, pBridge);
-   CComPtr<IAngle> angle_start_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart, &angle_start_face);
-   Float64 start_face_angle;
-   angle_start_face->get_Value(&start_face_angle);
+   auto angle_start_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart);
+   Float64 start_face_angle = angle_start_face.GetValue();
 
 
-   CComPtr<IAngle> angle_end_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd, &angle_end_face);
-   Float64 end_face_angle;
-   angle_end_face->get_Value(&end_face_angle);
+   auto angle_end_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd);
+   Float64 end_face_angle = angle_end_face.GetValue();
 
    Float64 segment_length = pBridge->GetSegmentPlanLength(segmentKey);
    Float64 slope = pBridge->GetSegmentSlope(segmentKey); // need slope to adjust poi (which is a plan view measure) to an along the girder distance
@@ -469,17 +446,16 @@ void CreateStrands(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Br
       auto strand_material = GetStrandMaterial(file, pBroker, options, pStrand);
 
 
-      CComPtr<IPoint2dCollection> strand_points_start, strand_points_end;
-      pStrandGeom->GetStrandPositions(poiStart, strandType, &strand_points_start);
-      pStrandGeom->GetStrandPositions(poiEnd, strandType, &strand_points_end);
+      std::vector<WBFL::Geometry::Point2d> strand_points_start, strand_points_end;
+      strand_points_start = pStrandGeom->GetStrandPositions(poiStart, strandType);
+      strand_points_end = pStrandGeom->GetStrandPositions(poiEnd, strandType);
 
-      std::vector<CComPtr<IPoint2dCollection>> strands_at_harp_points;
+      std::vector<std::vector<WBFL::Geometry::Point2d>> strands_at_harp_points;
       if (strandType == pgsTypes::Harped)
       {
          for (const pgsPointOfInterest& poi : vHP)
          {
-            CComPtr<IPoint2dCollection> points;
-            pStrandGeom->GetStrandPositions(poi, strandType, &points);
+            auto points = pStrandGeom->GetStrandPositions(poi, strandType);
             strands_at_harp_points.push_back(points);
          }
       }
@@ -490,11 +466,10 @@ void CreateStrands(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Br
          std::vector<typename Schema::IfcRepresentationItem> strand_representation_items; // each strand has its own representation
          std::vector<typename Schema::IfcCartesianPoint> points;
 
-         CComPtr<IPoint2d> pntStart;
-         strand_points_start->get_Item(strandIdx, &pntStart);
+         auto pntStart = strand_points_start[strandIdx];
 
          Float64 X, Y, Z; // X = distance along beam, Z = vertical distance in beam section, Y = horizontal distance in beam section = Z.cross(X)
-         pntStart->Location(&Y, &Z);
+         std::tie(Y,Z) = pntStart.GetLocation();
          Y *= -1.0;
 
          X = poiStart.GetDistFromStart() * sqrt(1 + slope * slope); // adjust distance along plan length to distance along girder
@@ -511,14 +486,12 @@ void CreateStrands(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Br
          auto end = std::end(strands_at_harp_points);
          for (auto iter = begin; iter != end; iter++)
          {
-            auto harp_points(*iter);
-            CComPtr<IPoint2d> point;
-            harp_points->get_Item(strandIdx, &point);
+            const auto& point = (*iter)[strandIdx];
 
             auto i = std::distance(begin, iter);
             const pgsPointOfInterest& poiHP = vHP[i];
 
-            point->Location(&Y, &Z);
+            std::tie(Y,Z) = point.GetLocation();
             Y *= -1.0;
 
             X = poiHP.GetDistFromStart() * sqrt(1 + slope * slope);
@@ -538,10 +511,9 @@ void CreateStrands(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Br
             }
          }
 
-         CComPtr<IPoint2d> pntEnd;
-         strand_points_end->get_Item(strandIdx, &pntEnd);
+         auto pntEnd = strand_points_end[strandIdx];
 
-         pntEnd->Location(&Y, &Z);
+         std::tie(Y,Z) = pntEnd.GetLocation();
          Y *= -1.0;
 
          X = poiEnd.GetDistFromStart() * sqrt(1 + slope * slope);
@@ -611,16 +583,12 @@ void CreateLongitudinalRebars(hierarchy_helper<Schema>& file, std::shared_ptr<WB
    const CSegmentKey& segmentKey(poiStart.GetSegmentKey());
 
    GET_IFACE2(pBroker, IBridge, pBridge);
-   CComPtr<IAngle> angle_start_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart, &angle_start_face);
-   Float64 start_face_angle;
-   angle_start_face->get_Value(&start_face_angle);
+   auto angle_start_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart);
+   Float64 start_face_angle = angle_start_face.GetValue();
 
 
-   CComPtr<IAngle> angle_end_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd, &angle_end_face);
-   Float64 end_face_angle;
-   angle_end_face->get_Value(&end_face_angle);
+   auto angle_end_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd);
+   Float64 end_face_angle = angle_end_face.GetValue();
 
    Float64 segment_length = pBridge->GetSegmentPlanLength(segmentKey); // length along grade
    Float64 slope = pBridge->GetSegmentSlope(segmentKey); // need slope to adjust bar start/end distance (which is a plan view measure) to an along the girder distance
@@ -737,15 +705,11 @@ void CreateStirrups(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::B
    USES_CONVERSION;
 
    GET_IFACE2(pBroker, IBridge, pBridge);
-   CComPtr<IAngle> angle_start_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart, &angle_start_face);
-   Float64 start_face_angle;
-   angle_start_face->get_Value(&start_face_angle);
+   auto angle_start_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart);
+   Float64 start_face_angle = angle_start_face.GetValue();
 
-   CComPtr<IAngle> angle_end_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd, &angle_end_face);
-   Float64 end_face_angle;
-   angle_end_face->get_Value(&end_face_angle);
+   auto angle_end_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd);
+   Float64 end_face_angle = angle_end_face.GetValue();
 
    Float64 cover = WBFL::Units::ConvertToSysUnits(1.0, WBFL::Units::Measure::Inch);
 
@@ -1110,20 +1074,16 @@ std::pair<IndexType,std::vector<std::vector<double>>> generate_point_list(std::s
    {
       auto z = poi.GetDistFromStart() * sqrt(1 + slope * slope);  // adjust distance along plan length to distance along girder
 
-      CComPtr<IShape> shape;
-      pShapes->GetSegmentShape(intervalIdx, poi, false, pgsTypes::scGirder, &shape);
+      auto shape = pShapes->GetSegmentShape(intervalIdx, poi, false, pgsTypes::scGirder);
 
-      CComPtr<IPoint2dCollection> shape_points;
-      shape->get_PolyPoints(&shape_points);
+      auto shape_points = shape->GetPolyPoints();
 
-      IndexType nPoints;
-      shape_points->get_Count(&nPoints);
+      IndexType nPoints = shape_points.size();
 
-      CComPtr<IPoint2d> p0, pn;
-      shape_points->get_Item(0, &p0);
-      shape_points->get_Item(nPoints - 1, &pn);
-      Float64 dist;
-      p0->DistanceEx(pn, &dist);
+      WBFL::Geometry::Point2d p0, pn;
+      p0 = shape_points[0];
+      pn = shape_points[nPoints - 1];
+      Float64 dist = p0.Distance(pn);
       if (IsZero(dist))
          nPoints--; // profile is closed so skip the last point
 
@@ -1131,11 +1091,9 @@ std::pair<IndexType,std::vector<std::vector<double>>> generate_point_list(std::s
 
       for (auto i = 0; i < nPoints; i++)
       {
-         CComPtr<IPoint2d> pnt;
-         shape_points->get_Item(i, &pnt);
+         auto pnt = shape_points[i];
 
-         Float64 x, y;
-         pnt->Location(&x, &y);
+         auto [x,y] = pnt.GetLocation();
 
          // the polygonal face set points are in global X,Y,Z
          // Distance along beam (z) = Global X
@@ -1324,14 +1282,12 @@ void CreatePrecastSegmentRepresentation(hierarchy_helper<Schema>& file, std::sha
 
 
 
-   CComPtr<IAngle> angle_start_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart, &angle_start_face);
-   CComPtr<IAngle> angle_end_face;
-   pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd, &angle_end_face);
+   auto angle_start_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metStart);
+   auto angle_end_face = pBridge->GetSegmentAngle(segmentKey, pgsTypes::metEnd);
 
    Float64 start_face_angle, end_face_angle;
-   angle_start_face->get_Value(&start_face_angle);
-   angle_end_face->get_Value(&end_face_angle);
+   start_face_angle = angle_start_face.GetValue();
+   end_face_angle = angle_end_face.GetValue();
 
    // linear interpolation of skew angle along length of segment
    auto fn_cut_angle = [start_face_angle, end_face_angle, Ls](Float64 x)->Float64 {
@@ -1364,18 +1320,16 @@ void CreatePrecastSegmentRepresentation(hierarchy_helper<Schema>& file, std::sha
    const pgsPointOfInterest& poiStart(vPoi.front());
    const pgsPointOfInterest& poiEnd(vPoi.back());
 
-   CComPtr<IPoint2d> pntStart, pntEnd;
-   pBridge->GetPoint(poiStart, pgsTypes::pcGlobal, &pntStart);
-   pBridge->GetPoint(poiEnd, pgsTypes::pcGlobal, &pntEnd);
+   WBFL::Geometry::Point2d pntStart, pntEnd;
+   pntStart = pBridge->GetPoint(poiStart, pgsTypes::pcGlobal);
+   pntEnd = pBridge->GetPoint(poiEnd, pgsTypes::pcGlobal);
 
    GET_IFACE2(pBroker, IGirder, pGirder);
 
-   Float64 sx, sy;
-   pntStart->Location(&sx, &sy);
+   auto [sx,sy] = pntStart.GetLocation();
    Float64 sz = pGirder->GetTopGirderChordElevation(poiStart);
 
-   Float64 ex, ey;
-   pntEnd->Location(&ex, &ey);
+   auto [ex,ey] = pntEnd.GetLocation();
    Float64 ez = pGirder->GetTopGirderChordElevation(poiEnd);
 
    WBFL::Geometry::Vector3d ref_direction(ex - sx, ey - sy, ez - sz); // along the length of the girder
@@ -1589,18 +1543,16 @@ void CreateClosureJointRepresentation(hierarchy_helper<Schema>& file, std::share
    const pgsPointOfInterest& poiEnd(vNextSegmentPoi.front());
 
    GET_IFACE2(pBroker, IBridge, pBridge);
-   CComPtr<IPoint2d> pntStart, pntEnd;
-   pBridge->GetPoint(poiStart, pgsTypes::pcGlobal, &pntStart);
-   pBridge->GetPoint(poiEnd, pgsTypes::pcGlobal, &pntEnd);
+   WBFL::Geometry::Point2d pntStart, pntEnd;
+   pntStart = pBridge->GetPoint(poiStart, pgsTypes::pcGlobal);
+   pntEnd = pBridge->GetPoint(poiEnd, pgsTypes::pcGlobal);
 
    GET_IFACE2(pBroker, IGirder, pGirder);
-   Float64 sx, sy;
-   pntStart->Location(&sx, &sy);
+   auto [sx,sy] = pntStart.GetLocation();
    Float64 sz = pGirder->GetTopGirderChordElevation(poiStart);
 
 
-   Float64 ex, ey;
-   pntEnd->Location(&ex, &ey);
+   auto [ex,ey] = pntEnd.GetLocation();
    Float64 ez = pGirder->GetTopGirderChordElevation(poiEnd);
 
    Float64 Lc = pBridge->GetClosureJointLength(closureKey); // this is a plan length distance, we need the length along the grade
@@ -1688,17 +1640,14 @@ void CreateClosureJointRepresentation(hierarchy_helper<Schema>& file, std::share
 }
 
 // true if two points of a section are within 0.001 m of each other
-bool HasCoincidentPoints(IPoint2dCollection* polyPoints)
+bool HasCoincidentPoints(const std::vector<WBFL::Geometry::Point2d>& polyPoints)
 {
-   IndexType nPoints;
-   polyPoints->get_Count(&nPoints);
+   IndexType nPoints = polyPoints.size();
    std::vector<std::pair<Float64, Float64>> points;
    for (IndexType idx = 0; idx < nPoints; idx++)
    {
-      CComPtr<IPoint2d> point;
-      polyPoints->get_Item(idx, &point);
-      Float64 x, y;
-      point->Location(&x, &y);
+      auto point = polyPoints[idx];
+      auto [x,y] = point.GetLocation();
       points.emplace_back(x, y);
    }
    if (1 < points.size() && IsEqual(points.front().first, points.back().first, 0.001) && IsEqual(points.front().second, points.back().second, 0.001))
@@ -1716,12 +1665,9 @@ bool HasCoincidentPoints(IPoint2dCollection* polyPoints)
 
 // The cut line of a deck or barrier section, to the left, at cut_angle from the alignment's normal to the right
 // (normal_angle); cut_angle is PI_OVER_2 for a cut normal to the alignment
-CComPtr<IDirection> GetCutDirection(Float64 normal_angle, Float64 cut_angle)
+WBFL::COGO::Direction GetCutDirection(Float64 normal_angle, Float64 cut_angle)
 {
-   CComPtr<IDirection> objCutDirection;
-   objCutDirection.CoCreateInstance(CLSID_Direction);
-   objCutDirection->put_Value(normal_angle + cut_angle + PI_OVER_2);
-   return objCutDirection;
+   return WBFL::COGO::Direction(normal_angle + cut_angle + PI_OVER_2);
 }
 
 template <typename Schema>
@@ -1743,14 +1689,10 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
    Float64 startBrgStation = pBridge->GetBearingStation(0, pgsTypes::Ahead);
    Float64 endBrgStation = pBridge->GetBearingStation(pBridge->GetPierCount() - 1, pgsTypes::Back);
 
-   CComPtr<IAngle> objAngle;
-   pBridge->GetPierSkew(0, &objAngle);
-   Float64 start_skew;
-   objAngle->get_Value(&start_skew);
-   objAngle.Release();
-   pBridge->GetPierSkew(pBridge->GetPierCount() - 1, &objAngle);
-   Float64 end_skew;
-   objAngle->get_Value(&end_skew);
+   auto objAngle = pBridge->GetPierSkew(0);
+   Float64 start_skew = objAngle.GetValue();
+   objAngle = pBridge->GetPierSkew(pBridge->GetPierCount() - 1);
+   Float64 end_skew = objAngle.GetValue();
 
    auto fn_cut_angle = [start_skew, end_skew, startBrgStation, L = endBrgStation - startBrgStation](Float64 station)->Float64 { return PI_OVER_2 + std::lerp(start_skew, end_skew, (station - startBrgStation) / L); };
 
@@ -1774,22 +1716,17 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
 
       // The deck is cut along a line whose skew goes from the start pier's to the end pier's, so the sections at the ends
       // are along the CL bearings and each section has the deck's elevations along its own cut line
-      CComPtr<IDirection> objNormal;
-      pAlignment->GetBearingNormal(station, &objNormal); // normal to the right
-      Float64 normal_angle;
-      objNormal->get_Value(&normal_angle);
+      auto objNormal = pAlignment->GetBearingNormal(station); // normal to the right
+      Float64 normal_angle = objNormal.GetValue();
       auto cut_angle = fn_cut_angle(station);
 
-      CComPtr<IShape> slab_shape;
-      pShapes->GetSlabShapeWithoutHaunches(station, GetCutDirection(normal_angle, cut_angle), &slab_shape);
+      auto slab_shape = pShapes->GetSlabShapeWithoutHaunches(station, GetCutDirection(normal_angle, cut_angle));
 
       // All of the deck cross sections must have exactly the same number of points, and no two points of a section may be
       // at the same place, or it is an invalid IFC representation. The slab shape without haunches has the same points at
       // every station; a section that doesn't, or that has coincident points, is left out (a safeguard)
-      CComPtr<IPoint2dCollection> polyPoints;
-      slab_shape->get_PolyPoints(&polyPoints);
-      IndexType nPoints;
-      polyPoints->get_Count(&nPoints);
+      auto polyPoints = slab_shape->GetPolyPoints();
+      IndexType nPoints = polyPoints.size();
       std::string problem;
       if (point_count != INVALID_INDEX && point_count != nPoints)
          problem = "it has " + std::to_string(nPoints) + " points instead of " + std::to_string(point_count);
@@ -1805,10 +1742,9 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
       point_count = nPoints;
 
       double elev = pAlignment->GetElevation(station, 0.0);
-      CComQIPtr<IXYPosition> pos(slab_shape);
-      pos->Offset(0.0, -elev);
+      slab_shape->Offset(0.0, -elev);
 
-      auto polyline = CreatePolyline<Schema>(file, slab_shape, options); // the offsets are along the cut line
+      auto polyline = CreatePolyline<Schema>(file, *slab_shape, options); // the offsets are along the cut line
 
       std::ostringstream os;
       os << "Deck Section at Station " << T2A(WBFL::COGO::Station(station).AsString(station_format).c_str());
@@ -1836,21 +1772,15 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
       GET_IFACE2(pBroker, IGirder, pGirder);
 
       // true if the points of a haunch shape make a valid profile: at least 3 points and no zero length edges
-      auto is_valid_profile = [](IShape* shape, IndexType* pnPoints)
+      auto is_valid_profile = [](const WBFL::Geometry::Shape& shape, IndexType* pnPoints)
          {
-            CComPtr<IPoint2dCollection> points;
-            shape->get_PolyPoints(&points);
-            points->get_Count(pnPoints);
+            const auto points = shape.GetPolyPoints();
+            *pnPoints = points.size();
             if (*pnPoints < 3)
                return false;
             for (IndexType i = 0; i < *pnPoints; i++)
             {
-               CComPtr<IPoint2d> a, b;
-               points->get_Item(i, &a);
-               points->get_Item((i + 1) % *pnPoints, &b);
-               Float64 d;
-               a->DistanceEx(b, &d);
-               if (d < 1.0e-6)
+               if (points[i].Distance(points[(i + 1) % *pnPoints]) < 1.0e-6)
                   return false;
             }
             return true;
@@ -1862,14 +1792,10 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
       struct DeckEnd { WBFL::Geometry::Vector3d point; WBFL::Geometry::Vector3d normal; };
       auto deck_end = [&](Float64 station)
          {
-            CComPtr<IPoint2d> pnt;
-            pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::pcGlobal, &pnt);
-            Float64 x, y;
-            pnt->Location(&x, &y);
-            CComPtr<IDirection> objNormal;
-            pAlignment->GetBearingNormal(station, &objNormal);
-            Float64 normal_angle;
-            objNormal->get_Value(&normal_angle);
+            auto pnt = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::pcGlobal);
+            auto [x,y] = pnt.GetLocation();
+            auto objNormal = pAlignment->GetBearingNormal(station);
+            Float64 normal_angle = objNormal.GetValue();
             Float64 angle = normal_angle + fn_cut_angle(station);
             return DeckEnd{ WBFL::Geometry::Vector3d(x, y, 0.0), WBFL::Geometry::Vector3d(cos(angle), sin(angle), 0.0) }; // the normal points ahead
          };
@@ -1890,11 +1816,10 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
                CSegmentKey segmentKey(grpIdx, gdrIdx, segIdx);
                Float64 Ls = pBridge->GetSegmentLength(segmentKey);
 
-               CComPtr<IPoint2d> pntPier1, pntEnd1, pntBrg1, pntBrg2, pntEnd2, pntPier2;
-               pGirder->GetSegmentEndPoints(segmentKey, pgsTypes::pcGlobal, &pntPier1, &pntEnd1, &pntBrg1, &pntBrg2, &pntEnd2, &pntPier2);
+               auto [pntPier1, pntEnd1, pntBrg1, pntBrg2, pntEnd2, pntPier2] = pGirder->GetSegmentEndPoints(segmentKey, pgsTypes::pcGlobal);
                Float64 x1, y1, x2, y2;
-               pntEnd1->Location(&x1, &y1);
-               pntEnd2->Location(&x2, &y2);
+               std::tie(x1,y1) = pntEnd1.GetLocation();
+               std::tie(x2,y2) = pntEnd2.GetLocation();
                WBFL::Geometry::Vector3d segment_direction(x2 - x1, y2 - y1, 0.0);
                segment_direction.Normalize();
 
@@ -1916,16 +1841,15 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
                for (MatingSurfaceIndexType msIdx = 0; msIdx < nMatingSurfaces; msIdx++)
                {
                   // the haunch shapes along the segment. All of the profiles must have the same number of points
-                  std::vector<std::pair<Float64, CComPtr<IShape>>> shapes;
+                  std::vector<std::pair<Float64, std::shared_ptr<WBFL::Geometry::Shape>>> shapes;
                   IndexType point_count = INVALID_INDEX;
                   bool bValid = true;
                   for (IndexType i = 0; i <= NUM_HAUNCH_SECTIONS; i++)
                   {
                      Float64 Xs = Xs_start + i * (Xs_end - Xs_start) / NUM_HAUNCH_SECTIONS;
-                     CComPtr<IShape> haunch_shape;
-                     pShapes->GetHaunchShape(segmentKey, Xs, msIdx, &haunch_shape);
+                     auto haunch_shape = pShapes->GetHaunchShape(segmentKey, Xs, msIdx);
                      IndexType nPoints;
-                     if (haunch_shape == nullptr || !is_valid_profile(haunch_shape, &nPoints) || (point_count != INVALID_INDEX && nPoints != point_count))
+                     if (haunch_shape == nullptr || !is_valid_profile(*haunch_shape, &nPoints) || (point_count != INVALID_INDEX && nPoints != point_count))
                      {
                         bValid = false;
                         break;
@@ -1958,7 +1882,7 @@ void CreateSlab(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broke
                   {
                      auto& [Xs, haunch_shape] = shapes[i];
                      const DeckEnd* end = (i == 0 && bCutAtStart ? &deck_start : (i == shapes.size() - 1 && bCutAtEnd ? &deck_finish : nullptr));
-                     auto polyline = CreatePolyline<Schema>(file, haunch_shape, options, end ? end_cut_angle(*end) : PI_OVER_2);
+                     auto polyline = CreatePolyline<Schema>(file, *haunch_shape, options, end ? end_cut_angle(*end) : PI_OVER_2);
                      haunch_sections.push_back(file.create<typename Schema::IfcArbitraryClosedProfileDef>().initialize(Schema::IfcProfileTypeEnum::IfcProfileType_AREA, haunch_name, polyline));
 
                      auto pde = file.create<typename Schema::IfcPointByDistanceExpression>().initialize(file.create<typename Schema::IfcLengthMeasure>().initialize(Xs), std::nullopt, std::nullopt, std::nullopt, segment_line);
@@ -2065,19 +1989,15 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
    Float64 endBrgStation = pBridge->GetBearingStation(pBridge->GetPierCount() - 1, pgsTypes::Back);
 
 
-   CComPtr<IAngle> objAngle;
-   pBridge->GetPierSkew(0, &objAngle);
-   Float64 start_skew;
-   objAngle->get_Value(&start_skew);
-   objAngle.Release();
-   pBridge->GetPierSkew(pBridge->GetPierCount() - 1, &objAngle);
-   Float64 end_skew;
-   objAngle->get_Value(&end_skew);
+   auto objAngle = pBridge->GetPierSkew(0);
+   Float64 start_skew = objAngle.GetValue();
+   objAngle = pBridge->GetPierSkew(pBridge->GetPierCount() - 1);
+   Float64 end_skew = objAngle.GetValue();
 
    auto fn_cut_angle = [start_skew, end_skew, startBrgStation, L = endBrgStation - startBrgStation](Float64 station)->Float64 { return PI_OVER_2 + std::lerp(start_skew, end_skew, (station - startBrgStation) / L); };
 
    IndexType nSections = NUM_DECK_SECTIONS;
-   std::vector<std::pair<Float64,CComPtr<IShape>>> barrier_shapes;
+   std::vector<std::pair<Float64,std::shared_ptr<WBFL::Geometry::Shape>>> barrier_shapes;
 
    GET_IFACE2(pBroker, IShapes, pShapes);
    GET_IFACE2(pBroker, IRoadway, pAlignment);
@@ -2085,10 +2005,8 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
    // the barriers are cut along the deck's cut lines (see CreateSlab), so each section has the deck edge's elevation
    auto barrier_cut_direction = [&](Float64 station)
       {
-         CComPtr<IDirection> objNormal;
-         pAlignment->GetBearingNormal(station, &objNormal); // normal to the right
-         Float64 normal_angle;
-         objNormal->get_Value(&normal_angle);
+         auto objNormal = pAlignment->GetBearingNormal(station); // normal to the right
+         Float64 normal_angle = objNormal.GetValue();
          return GetCutDirection(normal_angle, fn_cut_angle(station));
       };
    if (tbOrientation == pgsTypes::tboLeft)
@@ -2096,12 +2014,10 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
       for (IndexType i = 0; i <= nSections; i++)
       {
          auto station = i * (endBrgStation - startBrgStation) / nSections + startBrgStation;
-         CComPtr<IShape> shape;
-         pShapes->GetLeftTrafficBarrierShape(station, barrier_cut_direction(station), &shape);
+         auto shape = pShapes->GetLeftTrafficBarrierShape(station, barrier_cut_direction(station));
 
          double elev = pAlignment->GetElevation(station, 0.0);
-         CComQIPtr<IXYPosition> pos(shape);
-         pos->Offset(0.0, -elev);
+         shape->Offset(0.0, -elev);
 
          barrier_shapes.emplace_back(station,shape);
       }
@@ -2111,12 +2027,10 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
       for (IndexType i = 0; i <= nSections; i++)
       {
          auto station = i * (endBrgStation - startBrgStation) / nSections + startBrgStation;
-         CComPtr<IShape> shape;
-         pShapes->GetRightTrafficBarrierShape(station, barrier_cut_direction(station), &shape);
+         auto shape = pShapes->GetRightTrafficBarrierShape(station, barrier_cut_direction(station));
 
          double elev = pAlignment->GetElevation(station, 0.0);
-         CComQIPtr<IXYPosition> pos(shape);
-         pos->Offset(0.0, -elev);
+         shape->Offset(0.0, -elev);
 
          barrier_shapes.emplace_back(station, shape);
       }
@@ -2138,28 +2052,22 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
 
    for(auto [station,barrier_shape] : barrier_shapes)
    {
-      CComQIPtr<ICompositeShape> composite(barrier_shape);
+      auto composite = std::dynamic_pointer_cast<WBFL::Geometry::CompositeShape>(barrier_shape);
       if (!composite)
       {
-         CComPtr<ICompositeShape> compShape;
-         compShape.CoCreateInstance(CLSID_CompositeShape);
-         compShape->AddShape(barrier_shape, VARIANT_FALSE);
-         composite = compShape;
+         composite = std::make_shared<WBFL::Geometry::CompositeShape>();
+         composite->AddShape(barrier_shape);
       }
 
 #if defined _DEBUG
-      IndexType _nShapes;
-      composite->get_Count(&_nShapes);
-      CHECK(nShapesPerBarrier == _nShapes); // if this fires the actual number of shapes is not the same as the expected number of shapes
+      CHECK(nShapesPerBarrier == composite->GetShapeCount()); // if this fires the actual number of shapes is not the same as the expected number of shapes
 #endif
 
       auto cut_angle = fn_cut_angle(station);
 
 
-      CComPtr<IDirection> objDir;
-      pAlignment->GetBearingNormal(station, &objDir);
-      Float64 normal_angle;
-      objDir->get_Value(&normal_angle);
+      auto objDir = pAlignment->GetBearingNormal(station);
+      Float64 normal_angle = objDir.GetValue();
 
       auto distance_along = station - startStation;
       auto pde = file.create<typename Schema::IfcPointByDistanceExpression>().initialize(file.create<typename Schema::IfcLengthMeasure>().initialize(distance_along), std::nullopt, std::nullopt, std::nullopt, directrix);
@@ -2170,13 +2078,9 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
 
       for (IndexType shapeIdx = 0; shapeIdx < nShapesPerBarrier; shapeIdx++)
       {
-         CComPtr<ICompositeShapeItem> shape_item;
-         composite->get_Item(shapeIdx, &shape_item);
+         std::shared_ptr<const WBFL::Geometry::Shape> shape = composite->GetShape(shapeIdx);
 
-         CComPtr<IShape> shape;
-         shape_item->get_Shape(&shape);
-
-         auto polyline = CreatePolyline<Schema>(file, shape, options); // the shape is cut along the skewed cut line
+         auto polyline = CreatePolyline<Schema>(file, *shape, options); // the shape is cut along the skewed cut line
          if (polyline)
          {
             std::ostringstream os;
@@ -2224,10 +2128,8 @@ void CreateBarrierSystemRepresentation(hierarchy_helper<Schema>& file, std::shar
 // same point when the pier line's length is zero (e.g. Duckabush_1.spl in PGSplice's regression tests).
 inline WBFL::Geometry::Vector3d GetPierRightDirection(std::shared_ptr<IBridge> pBridge, PierIndexType pierIdx)
 {
-   CComPtr<IDirection> pier_direction;
-   pBridge->GetPierDirection(pierIdx, &pier_direction);
-   Float64 dir;
-   pier_direction->get_Value(&dir);
+   auto pier_direction = pBridge->GetPierDirection(pierIdx);
+   Float64 dir = pier_direction.GetValue();
    return WBFL::Geometry::Vector3d(-cos(dir), -sin(dir), 0.0);
 }
 
@@ -2276,19 +2178,15 @@ std::vector<typename Schema::IfcObjectDefinition> CreateErectionTowers(hierarchy
          file.create<typename Schema::IfcLengthMeasure>().initialize(station - startStation),
          std::nullopt, std::nullopt, std::nullopt,
          directrix);
-      CComPtr<IDirection> ts_direction;
-      pBridge->GetTemporarySupportDirection(tsIdx, &ts_direction);
-      Float64 dir;
-      ts_direction->get_Value(&dir);
+      auto ts_direction = pBridge->GetTemporarySupportDirection(tsIdx);
+      Float64 dir = ts_direction.GetValue();
       WBFL::Geometry::Vector3d x_dir(cos(dir), sin(dir), 0.0);
       WBFL::Geometry::Vector3d z_dir(0, 0, 1);
       auto relative_placement = file.create<typename Schema::IfcAxis2PlacementLinear>().initialize(point_on_alignment,
          file.create<typename Schema::IfcDirection>().initialize({ z_dir.X(), z_dir.Y(), z_dir.Z() }),
          file.create<typename Schema::IfcDirection>().initialize({ x_dir.X(), x_dir.Y(), x_dir.Z() }));
-      CComPtr<IPoint2d> ts_point;
-      pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::pcGlobal, &ts_point);
-      Float64 x, y;
-      ts_point->Location(&x, &y);
+      auto ts_point = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::pcGlobal);
+      auto [x,y] = ts_point.GetLocation();
       Float64 z = pAlignment->GetElevation(station, 0.0);
       auto fallback_placement = file.addPlacement3d(x, y, z, z_dir.X(), z_dir.Y(), z_dir.Z(), x_dir.X(), x_dir.Y(), x_dir.Z());
       auto referent_placement = file.create<typename Schema::IfcLinearPlacement>().initialize({}, relative_placement, fallback_placement);
@@ -2380,20 +2278,16 @@ std::vector<typename Schema::IfcObjectDefinition> CreatePiers(hierarchy_helper<S
          directrix);
       // the local x-axis is along the CL pier (IBridge::GetPierDirection), so the placement carries the pier skew.
       // the z-axis is up.
-      CComPtr<IDirection> pier_direction;
-      pBridge->GetPierDirection(pierIdx, &pier_direction);
-      Float64 dir;
-      pier_direction->get_Value(&dir);
+      auto pier_direction = pBridge->GetPierDirection(pierIdx);
+      Float64 dir = pier_direction.GetValue();
       WBFL::Geometry::Vector3d x_dir(cos(dir), sin(dir), 0.0);
       WBFL::Geometry::Vector3d z_dir(0, 0, 1);
 
       auto relative_placement = file.create<typename Schema::IfcAxis2PlacementLinear>().initialize(point_on_alignment,
          file.create<typename Schema::IfcDirection>().initialize({ z_dir.X(), z_dir.Y(), z_dir.Z() }),
          file.create<typename Schema::IfcDirection>().initialize({ x_dir.X(), x_dir.Y(), x_dir.Z() }));
-      CComPtr<IPoint2d> pier_point;
-      pAlignment->GetPoint(pierStation, 0.0, nullptr, pgsTypes::pcGlobal, &pier_point);
-      Float64 x, y;
-      pier_point->Location(&x, &y);
+      auto pier_point = pAlignment->GetPoint(pierStation, 0.0, std::nullopt, pgsTypes::pcGlobal);
+      auto [x,y] = pier_point.GetLocation();
       Float64 z = pAlignment->GetElevation(pierStation, 0.0);
       auto fallback_placement = file.addPlacement3d(x, y, z, z_dir.X(), z_dir.Y(), z_dir.Z(), x_dir.X(), x_dir.Y(), x_dir.Z());
       auto referent_placement = file.create<typename Schema::IfcLinearPlacement>().initialize({}, relative_placement, fallback_placement);
@@ -2557,12 +2451,9 @@ void CreateBearingSeatSurveyPoints(hierarchy_helper<Schema>& file, std::shared_p
             os << ", Girder " << T2A(LABEL_GIRDER(elevDetails.GirderKey.girderIndex));
 
             // offset is measured normal to the alignment (a nullptr direction would measure it along the X axis)
-            CComPtr<IDirection> normal;
-            pAlignment->GetBearingNormal(elevDetails.Station, &normal);
-            CComPtr<IPoint2d> pnt;
-            pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal, &pnt);
-            Float64 x, y;
-            pnt->Location(&x, &y);
+            auto normal = pAlignment->GetBearingNormal(elevDetails.Station);
+            auto pnt = pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal);
+            auto [x,y] = pnt.GetLocation();
 
             if (options.bearing_seat_survey_points == CIfcExportOptions::BearingSeatSurveyPoints::Set)
             {
@@ -2604,10 +2495,8 @@ void CreateBearingSeatSurveyPoints(hierarchy_helper<Schema>& file, std::shared_p
          WBFL::Geometry::Vector3d z_dir(0, 0, 1);
          WBFL::Geometry::Vector3d y_dir = z_dir.Cross(x_dir);
 
-         CComPtr<IPoint2d> pntOrigin;
-         pAlignment->GetPoint(pierStation, 0.0, nullptr, pgsTypes::pcGlobal, &pntOrigin);
-         Float64 ox, oy;
-         pntOrigin->Location(&ox, &oy);
+         auto pntOrigin = pAlignment->GetPoint(pierStation, 0.0, std::nullopt, pgsTypes::pcGlobal);
+         auto [ox,oy] = pntOrigin.GetLocation();
 
          for (auto& coordinate : set_coordinates)
          {
@@ -2775,19 +2664,14 @@ void CreateBearings(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::B
             auto product_definition_shape = file.create<typename Schema::IfcProductDefinitionShape>().initialize(std::nullopt, std::nullopt, shape_representation_list);
 
             // placement - center of bottom of bearing, local x-axis along the girder, z-axis up
-            CComPtr<IDirection> normal;
-            pAlignment->GetBearingNormal(elevDetails.Station, &normal);
-            CComPtr<IPoint2d> pnt;
-            pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal, &pnt);
-            Float64 x, y;
-            pnt->Location(&x, &y);
+            auto normal = pAlignment->GetBearingNormal(elevDetails.Station);
+            auto pnt = pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal);
+            auto [x,y] = pnt.GetLocation();
             Float64 z = elevDetails.BrgSeatElevation;
 
             CSegmentKey segmentKey = pBridge->GetSegmentAtPier(pierIdx, elevDetails.GirderKey);
-            CComPtr<IDirection> segment_direction;
-            pGirder->GetSegmentDirection(segmentKey, &segment_direction);
-            Float64 dir;
-            segment_direction->get_Value(&dir);
+            auto segment_direction = pGirder->GetSegmentDirection(segmentKey);
+            Float64 dir = segment_direction.GetValue();
             WBFL::Geometry::Vector3d x_dir(cos(dir), sin(dir), 0.0);
             WBFL::Geometry::Vector3d z_dir(0, 0, 1);
 
@@ -2926,15 +2810,12 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
       WBFL::Geometry::Vector3d z_dir(0, 0, 1);
       WBFL::Geometry::Vector3d y_dir = z_dir.Cross(x_dir);
 
-      CComPtr<IPoint2d> pntOrigin;
-      pAlignment->GetPoint(pierStation, 0.0, nullptr, pgsTypes::pcGlobal, &pntOrigin);
-      Float64 ox, oy;
-      pntOrigin->Location(&ox, &oy);
+      auto pntOrigin = pAlignment->GetPoint(pierStation, 0.0, std::nullopt, pgsTypes::pcGlobal);
+      auto [ox,oy] = pntOrigin.GetLocation();
 
-      auto to_local = [&](IPoint2d* pnt) -> std::pair<Float64, Float64>
+      auto to_local = [&](const WBFL::Geometry::Point2d& pnt) -> std::pair<Float64, Float64>
          {
-            Float64 x, y;
-            pnt->Location(&x, &y);
+            auto [x,y] = pnt.GetLocation();
             WBFL::Geometry::Vector3d d(x - ox, y - oy, 0.0);
             return { d.Dot(x_dir), d.Dot(y_dir) };
          };
@@ -2942,9 +2823,8 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
       // top of the diaphragm (bottom of the slab) at a local point
       auto top_elevation = [&](Float64 x, Float64 y, Float64 slab_depth)
          {
-            CComPtr<IPoint2d> pnt;
-            pnt.CoCreateInstance(CLSID_Point2d);
-            pnt->Move(ox + x * x_dir.X() + y * y_dir.X(), oy + x * x_dir.Y() + y * y_dir.Y());
+            WBFL::Geometry::Point2d pnt;
+            pnt.Move(ox + x * x_dir.X() + y * y_dir.X(), oy + x * x_dir.Y() + y * y_dir.Y());
             Float64 station, offset;
             pAlignment->GetStationAndOffset(pgsTypes::pcGlobal, pnt, &station, &offset);
             return pAlignment->GetElevation(station, offset) - slab_depth;
@@ -2952,7 +2832,7 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
 
       // a girder end at the pier: its point on the line the diaphragm follows, the slab depth there, and half the top width of the girder
       struct GirderPoint { Float64 x; Float64 y; Float64 slab_depth; Float64 half_width; };
-      auto girder_point = [&](const CSegmentKey& segmentKey, pgsTypes::MemberEndType end, IPoint2d* pnt) -> GirderPoint
+      auto girder_point = [&](const CSegmentKey& segmentKey, pgsTypes::MemberEndType end, const WBFL::Geometry::Point2d& pnt) -> GirderPoint
          {
             pgsPointOfInterest poi(segmentKey, end == pgsTypes::metStart ? 0.0 : pBridge->GetSegmentLength(segmentKey));
             auto [x, y] = to_local(pnt);
@@ -3005,7 +2885,7 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
       // the CL girders at the CL bearings of a pier face, and the girder ends there
       auto bearing_points = [&](pgsTypes::PierFaceType face)
          {
-            std::vector<std::tuple<CSegmentKey, pgsTypes::MemberEndType, CComPtr<IPoint2d>>> points;
+            std::vector<std::tuple<CSegmentKey, pgsTypes::MemberEndType, WBFL::Geometry::Point2d>> points;
             auto ends = girder_ends(face);
             auto vElevDetails = pBridge->GetBearingElevationDetails(pierIdx, face, ALL_GIRDERS, !options.include_analysis_values); // with deformations, an analysis (see include_analysis_values)
             for (const auto& elevDetails : vElevDetails)
@@ -3017,10 +2897,8 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
                if (found == ends.end())
                   continue;
 
-               CComPtr<IDirection> normal;
-               pAlignment->GetBearingNormal(elevDetails.Station, &normal);
-               CComPtr<IPoint2d> pnt;
-               pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal, &pnt);
+               auto normal = pAlignment->GetBearingNormal(elevDetails.Station);
+               auto pnt = pAlignment->GetPoint(elevDetails.Station, elevDetails.Offset, normal, pgsTypes::pcGlobal);
                points.emplace_back(found->first, found->second, pnt);
             }
             return points;
@@ -3046,10 +2924,8 @@ std::vector<typename Schema::IfcDefinitionSelect> CreatePierDiaphragms(hierarchy
             for (const auto& [segmentKey, end, pnt] : points)
             {
                // along the CL girder from the CL bearing to the CL pier
-               CComPtr<IDirection> segment_direction;
-               pGirder->GetSegmentDirection(segmentKey, &segment_direction);
-               Float64 dir;
-               segment_direction->get_Value(&dir);
+               auto segment_direction = pGirder->GetSegmentDirection(segmentKey);
+               Float64 dir = segment_direction.GetValue();
                WBFL::Geometry::Vector3d girder_dir(cos(dir), sin(dir), 0.0);
                Float64 dy = girder_dir.Dot(y_dir);
                auto p = girder_point(segmentKey, end, pnt);
@@ -3330,18 +3206,14 @@ std::vector<typename Schema::IfcDefinitionSelect> CreateIntermediateDiaphragms(h
             auto poiRight = pPoi->ConvertSpanPointToPoi(rightKey, dr.Location);
             auto plan_point = [&](const pgsPointOfInterest& poi)
                {
-                  CComPtr<IPoint2d> pnt;
-                  pBridge->GetPoint(poi, pgsTypes::pcGlobal, &pnt);
-                  Float64 x, y;
-                  pnt->Location(&x, &y);
+                  auto pnt = pBridge->GetPoint(poi, pgsTypes::pcGlobal);
+                  auto [x,y] = pnt.GetLocation();
                   return WBFL::Geometry::Vector3d(x, y, 0.0);
                };
             auto right_normal = [&](const pgsPointOfInterest& poi)
                {
-                  CComPtr<IDirection> direction;
-                  pGirder->GetSegmentDirection(poi.GetSegmentKey(), &direction);
-                  Float64 dir;
-                  direction->get_Value(&dir);
+                  auto direction = pGirder->GetSegmentDirection(poi.GetSegmentKey());
+                  Float64 dir = direction.GetValue();
                   return WBFL::Geometry::Vector3d(sin(dir), -cos(dir), 0.0);
                };
             auto web_face_offset = [&](const pgsPointOfInterest& poi, bool bRightFace)
@@ -3376,9 +3248,8 @@ std::vector<typename Schema::IfcDefinitionSelect> CreateIntermediateDiaphragms(h
             // the bottom of the slab at a point, below the girder at poi
             auto top_elevation = [&](const WBFL::Geometry::Vector3d& p, const pgsPointOfInterest& poi)
                {
-                  CComPtr<IPoint2d> pnt;
-                  pnt.CoCreateInstance(CLSID_Point2d);
-                  pnt->Move(p.X(), p.Y());
+                  WBFL::Geometry::Point2d pnt;
+                  pnt.Move(p.X(), p.Y());
                   Float64 station, offset;
                   pAlignment->GetStationAndOffset(pgsTypes::pcGlobal, pnt, &station, &offset);
                   return pAlignment->GetElevation(station, offset) - pBridge->GetGrossSlabDepth(poi);
@@ -3421,17 +3292,13 @@ std::vector<typename Schema::IfcDefinitionSelect> CreateIntermediateDiaphragms(h
                   {
                      auto shape = GetGirderSectionShape(pShapes, poi, pIntervals->GetErectSegmentInterval(poi.GetSegmentKey()));
                      Float64 top = pGirder->GetTopGirderChordElevation(poi); // the top of the girder solid, as CreatePrecastSegment places it
-                     CComPtr<IPoint2dCollection> points;
-                     shape->get_PolyPoints(&points);
-                     IndexType nPoints;
-                     points->get_Count(&nPoints);
+                     const auto points = shape->GetPolyPoints();
+                     IndexType nPoints = points.size();
                      std::vector<BaySidePoint> outline_points;
                      for (IndexType p = 0; p < nPoints; p++)
                      {
-                        CComPtr<IPoint2d> point;
-                        points->get_Item(p, &point);
-                        Float64 x, y;
-                        point->Location(&x, &y);
+                        auto point = points[p];
+                        auto [x,y] = point.GetLocation();
                         Float64 s = s0 + x / cosA;
                         outline_points.push_back({ s, slab_bottom(s) - (top + y) });
                      }
@@ -3482,9 +3349,8 @@ std::vector<typename Schema::IfcDefinitionSelect> CreateIntermediateDiaphragms(h
             typename Schema::IfcObjectPlacement placement;
             if (basis_curve)
             {
-               CComPtr<IPoint2d> pnt;
-               pnt.CoCreateInstance(CLSID_Point2d);
-               pnt->Move(start.X(), start.Y());
+               WBFL::Geometry::Point2d pnt;
+               pnt.Move(start.X(), start.Y());
                Float64 station, offset;
                pAlignment->GetStationAndOffset(pgsTypes::pcGlobal, pnt, &station, &offset);
 
@@ -4160,15 +4026,13 @@ void CreateSiteLocalPlacement(hierarchy_helper<Schema>& file, std::shared_ptr<WB
    // get the alignment intersection point of the first and last piers
    auto nPiers = pBridge->GetPierCount();
 
-   CComPtr<IPoint2d> pntFirstLeft, pntFirstAlignment, pntFirstBridge, pntFirstRight;
-   pBridge->GetPierPoints(0, pgsTypes::pcGlobal, &pntFirstLeft, &pntFirstAlignment, &pntFirstBridge, &pntFirstRight);
+   auto [pntFirstLeft, pntFirstAlignment, pntFirstBridge, pntFirstRight] = pBridge->GetPierPoints(0, pgsTypes::pcGlobal);
 
-   CComPtr<IPoint2d> pntLastLeft, pntLastAlignment, pntLastBridge, pntLastRight;
-   pBridge->GetPierPoints(nPiers - 1, pgsTypes::pcGlobal, &pntLastLeft, &pntLastAlignment, &pntLastBridge, &pntLastRight);
+   auto [pntLastLeft, pntLastAlignment, pntLastBridge, pntLastRight] = pBridge->GetPierPoints(nPiers - 1, pgsTypes::pcGlobal);
 
    Float64 x1, y1, x2, y2;
-   pntFirstAlignment->Location(&x1, &y1);
-   pntLastAlignment->Location(&x2, &y2);
+   std::tie(x1,y1) = pntFirstAlignment.GetLocation();
+   std::tie(x2,y2) = pntLastAlignment.GetLocation();
 
    // bounding box of the two pier/alignment intersection points
    Float64 minX = Min(x1, x2);

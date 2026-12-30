@@ -31,13 +31,9 @@
 #define PROFILE_NOT_STARTED -1
 #define PROFILE_ESTABLISHED  1
 
-HRESULT SameLocation(IPoint2d* pnt1, IPoint2d* pnt2, Float64 tolerance)
+bool SameLocation(const WBFL::Geometry::Point2d& pnt1, const WBFL::Geometry::Point2d& pnt2, Float64 tolerance)
 {
-   Float64 x1, y1, x2, y2;
-   pnt1->Location(&x1, &y1);
-   pnt2->Location(&x2, &y2);
-
-   return IsEqual(x1, x2, tolerance) && IsEqual(y1, y2, tolerance) ? S_OK : S_FALSE;
+   return IsEqual(pnt1.X(), pnt2.X(), tolerance) && IsEqual(pnt1.Y(), pnt2.Y(), tolerance);
 }
 
 bool IsTransitionCurve(IfcSchema::IfcAlignmentHorizontalSegment horizontal_segment)
@@ -126,9 +122,6 @@ CIfcAlignmentImporter::CIfcAlignmentImporter(CIfcImporter& importer) :
 {
    m_bAlignmentStarted = false;
    m_ProfileState = PROFILE_NOT_STARTED;
-
-   m_CogoEngine.CoCreateInstance(CLSID_CogoEngine);
-   m_GeomUtil.CoCreateInstance(CLSID_GeomUtil);
 
    m_LastAlignmentType = Unknown;
 }
@@ -373,13 +366,7 @@ Float64 CIfcAlignmentImporter::LoadAlignment(ifcopenshell::file& file, IfcSchema
 
                if (next_curve && exitSpiral)
                {
-                  CComPtr<IPoint2d> pntSpiralStart, pntSpiralPI, pntSpiralEnd;
-                  GetSpiralPoints(exitSpiral, &pntSpiralStart, &pntSpiralPI, &pntSpiralEnd);
-
-                  CComPtr<IPoint2d> pntNextCurveStart, pntNextCurvePI, pntNextCurveEnd, pntNextCurveCenter;
-                  GetCurvePoints(next_curve, &pntNextCurveStart, &pntNextCurvePI, &pntNextCurveEnd, &pntNextCurveCenter);
-
-                  if (SameLocation(pntSpiralEnd, pntNextCurveStart, m_Importer.GetPrecision()) == S_FALSE)
+                  if (!SameLocation(GetSpiralPoints(exitSpiral).End, GetCurvePoints(next_curve).Start, m_Importer.GetPrecision()))
                   {
                      IFC_THROW(_T("PGSuper cannot model a transition spiral between two circular curves."));
                   }
@@ -749,112 +736,59 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    Float64 radius = WBFL::Units::ConvertToSysUnits(pCurve.StartRadiusOfCurvature(), m_Importer.GetLengthUnit());
 
    // Get all the construction points
-   CComPtr<IPoint2d> pntEntryStart, pntEntryPI, pntEntryEnd;
-   CComPtr<IPoint2d> pntExitStart, pntExitPI, pntExitEnd;
-   CComPtr<IPoint2d> pntCurveStart, pntCurvePI, pntCurveEnd, pntCurveCenter;
+   SpiralPoints entry, exit;
 
    Float64 entry_spiral_length = 0;
    Float64 exit_spiral_length = 0;
    if (pEntrySpiral)
    {
-      GetSpiralPoints(pEntrySpiral, &pntEntryStart, &pntEntryPI, &pntEntryEnd);
+      entry = GetSpiralPoints(pEntrySpiral);
       entry_spiral_length = WBFL::Units::ConvertToSysUnits(pEntrySpiral.SegmentLength(), m_Importer.GetLengthUnit());
 
-      if (pntEntryStart == nullptr || pntEntryPI == nullptr || pntEntryEnd == nullptr)
+      if (!IsZero(pEntrySpiral.StartRadiusOfCurvature()))
       {
-         WBFL::System::Logger::Info(_T("Entry spiral ignored."));
-         pntEntryStart.Release();
-         pntEntryPI.Release();
-         pntEntryEnd.Release();
-         pEntrySpiral = {};
-         entry_spiral_length = 0;
+         WBFL::System::Logger::Info(_T("Start radius of entry spiral taken to be infinite"));
       }
-      else
-      {
-         if (!IsZero(pEntrySpiral.StartRadiusOfCurvature()))
-         {
-            WBFL::System::Logger::Info(_T("Start radius of entry spiral taken to be infinite"));
-         }
-         CheckSpiralType(pEntrySpiral);
-      }
+      CheckSpiralType(pEntrySpiral);
    }
 
-   GetCurvePoints(pCurve, &pntCurveStart, &pntCurvePI, &pntCurveEnd, &pntCurveCenter);
-
-   if (pntCurveStart == nullptr || pntCurvePI == nullptr || pntCurveEnd == nullptr || pntCurveCenter == nullptr)
-   {
-      WBFL::System::Logger::Info(_T("Zero radius curve could not be constructed."));
-      return startStation;
-   }
+   const auto curve = GetCurvePoints(pCurve);
 
    if (pExitSpiral)
    {
-      GetSpiralPoints(pExitSpiral, &pntExitStart, &pntExitPI, &pntExitEnd);
+      exit = GetSpiralPoints(pExitSpiral);
       exit_spiral_length = WBFL::Units::ConvertToSysUnits(pExitSpiral.SegmentLength(), m_Importer.GetLengthUnit());
 
-      if (pntExitStart == nullptr || pntExitPI == nullptr || pntExitEnd == nullptr)
+      if (!IsZero(pExitSpiral.EndRadiusOfCurvature()))
       {
-         WBFL::System::Logger::Info(_T("Exit spiral ignored."));
-         pntExitStart.Release();
-         pntExitPI.Release();
-         pntExitEnd.Release();
-         pExitSpiral = {};
-         exit_spiral_length = 0;
+         WBFL::System::Logger::Info(_T("End radius of exit spiral taken to be infinite"));
       }
-      else
-      {
-         if (!IsZero(pExitSpiral.EndRadiusOfCurvature()))
-         {
-            WBFL::System::Logger::Info(_T("End radius of exit spiral taken to be infinite"));
-         }
-         CheckSpiralType(pExitSpiral);
-      }
+      CheckSpiralType(pExitSpiral);
    }
-
-   Float64 sx, sy;
-   pntCurveStart->get_X(&sx);
-   pntCurveStart->get_Y(&sy);
 
 #if defined _DEBUG
    // check radius based on the circular curve parameters
-   Float64 ex, ey;
-   Float64 cx, cy;
-   Float64 px, py;
-
-   pntCurvePI->get_X(&px);
-   pntCurvePI->get_Y(&py);
-
-   pntCurveEnd->get_X(&ex);
-   pntCurveEnd->get_Y(&ey);
-
-   pntCurveCenter->get_X(&cx);
-   pntCurveCenter->get_Y(&cy);
-
-   Float64 dx = sx - cx;
-   Float64 dy = sy - cy;
-   CHECK(IsEqual(fabs(radius), sqrt(dx * dx + dy * dy)));
+   CHECK(IsEqual(fabs(radius), curve.Start.Distance(curve.Center)));
 #endif // _DEBUG
 
    // Determine the control points
-   CComPtr<IPoint2d> pntStart, pntPI, pntEnd;
+   WBFL::Geometry::Point2d pntStart, pntPI, pntEnd;
    if (pEntrySpiral && !pExitSpiral)
    {
       // Spiral-Curve
-      pntStart = pntEntryStart;
+      pntStart = entry.Start;
 
       // PI is at the intersection of the forward and back tangents
-      CComPtr<IIntersect2> intersect;
-      m_CogoEngine->get_Intersect(&intersect);
-      intersect->LinesByPoints(pntEntryStart, pntEntryPI, 0.0, pntCurvePI, pntCurveEnd, 0.0, &pntPI);
+      pntPI = WBFL::COGO::COGO::IntersectLinesByPoints(entry.Start, entry.PI, 0.0, curve.PI, curve.End, 0.0);
 
-      pntEnd = pntCurveEnd;
+      pntEnd = curve.End;
 
       if (!IsEqual(WBFL::Units::ConvertToSysUnits(pEntrySpiral.EndRadiusOfCurvature(), m_Importer.GetLengthUnit()), radius))
       {
          WBFL::System::Logger::Info(_T("End radius of the entry spiral does not match the radius of the circular curve. The entry spiral end radius will be ignored."));
       }
 
-      if (SameLocation(pntEntryEnd, pntCurveStart, m_Importer.GetPrecision()) == S_FALSE)
+      if (!SameLocation(entry.End, curve.Start, m_Importer.GetPrecision()))
       {
          WBFL::System::Logger::Info(_T("The end of the entry spiral does not coincide with the start of the circular curve. The end of the entry spiral has been adjusted."));
       }
@@ -862,21 +796,19 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    else if (!pEntrySpiral && pExitSpiral)
    {
       // Curve-Spiral
-      pntStart = pntCurveStart;
+      pntStart = curve.Start;
 
       // PI is at the intersection of the forward and back tangents
-      CComPtr<IIntersect2> intersect;
-      m_CogoEngine->get_Intersect(&intersect);
-      intersect->LinesByPoints(pntStart, pntCurvePI, 0.0, pntExitPI, pntExitEnd, 0.0, &pntPI);
+      pntPI = WBFL::COGO::COGO::IntersectLinesByPoints(pntStart, curve.PI, 0.0, exit.PI, exit.End, 0.0);
 
-      pntEnd = pntExitEnd;
+      pntEnd = exit.End;
 
       if (!IsEqual(WBFL::Units::ConvertToSysUnits(pExitSpiral.StartRadiusOfCurvature(), m_Importer.GetLengthUnit()), radius))
       {
          WBFL::System::Logger::Info(_T("Start radius of the exit spiral does not match the radius of the circular curve. The exit spiral start radius will be ignored."));
       }
 
-      if (SameLocation(pntCurveEnd, pntExitStart, m_Importer.GetPrecision()) == S_FALSE)
+      if (!SameLocation(curve.End, exit.Start, m_Importer.GetPrecision()))
       {
          WBFL::System::Logger::Info(_T("The start of the exit spiral does not coincide with the end of the circular curve. The exit spiral has been adjusted."));
       }
@@ -884,15 +816,13 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    else if (pEntrySpiral && pExitSpiral)
    {
       // Spiral-Curve-Spiral
-      pntStart = pntEntryStart;
+      pntStart = entry.Start;
 
-      CComPtr<IIntersect2> intersect;
-      m_CogoEngine->get_Intersect(&intersect);
-      intersect->LinesByPoints(pntEntryStart, pntEntryPI, 0.0, pntExitPI, pntExitEnd, 0.0, &pntPI);
+      pntPI = WBFL::COGO::COGO::IntersectLinesByPoints(entry.Start, entry.PI, 0.0, exit.PI, exit.End, 0.0);
 
-      CHECK(pntPI->SameLocation(pntCurvePI));
+      CHECK(pntPI == curve.PI);
 
-      pntEnd = pntExitEnd;
+      pntEnd = exit.End;
 
 
       if (!IsEqual(WBFL::Units::ConvertToSysUnits(pEntrySpiral.EndRadiusOfCurvature(), m_Importer.GetLengthUnit()), radius))
@@ -905,12 +835,12 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
          WBFL::System::Logger::Info(_T("Start radius of the exit spiral does not match the radius of the circular curve. The exit spiral start radius will be ignored."));
       }
 
-      if (SameLocation(pntEntryEnd, pntCurveStart, m_Importer.GetPrecision()) == S_FALSE)
+      if (!SameLocation(entry.End, curve.Start, m_Importer.GetPrecision()))
       {
          WBFL::System::Logger::Info(_T("The end of the entry spiral does not coincide with the start of the circular curve. The entry spiral has been adjusted."));
       }
 
-      if (SameLocation(pntCurveEnd, pntExitStart, m_Importer.GetPrecision()) == S_FALSE)
+      if (!SameLocation(curve.End, exit.Start, m_Importer.GetPrecision()))
       {
          WBFL::System::Logger::Info(_T("The start of the exit spiral does not coincide with the end of the circular curve. The exit spiral has been adjusted."));
       }
@@ -918,26 +848,17 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    else
    {
       // Curve
-      pntStart = pntCurveStart;
-      pntPI = pntCurvePI;
-      pntEnd = pntCurveEnd;
+      pntStart = curve.Start;
+      pntPI = curve.PI;
+      pntEnd = curve.End;
    }
 
    // create a horizontal curve object so that we can get some information from it
-   CComPtr<ICompoundCurve> hc;
-   hc.CoCreateInstance(CLSID_CompoundCurve);
-   hc->put_PBT(pntStart);
-   hc->put_PI(pntPI);
-   hc->put_PFT(pntEnd);
-   hc->put_Radius(fabs(radius));
-   hc->put_SpiralLength(spEntry, entry_spiral_length);
-   hc->put_SpiralLength(spExit, exit_spiral_length);
+   const auto hc = WBFL::COGO::CompoundCurve::Create(pntStart, pntPI, pntEnd, fabs(radius),
+      entry_spiral_length, WBFL::COGO::TransitionCurveType::Clothoid,
+      exit_spiral_length, WBFL::COGO::TransitionCurveType::Clothoid);
 
-   Float64 length;
-   hc->get_TotalLength(&length);
-
-   CComPtr<IAngle> objAngle;
-   hc->get_CircularCurveAngle(&objAngle);
+   Float64 length = hc->GetTotalLength();
 
    Float64 end_station = startStation + length;
 
@@ -945,12 +866,9 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    {
       // this is the first element... start the alignment data
       m_AlignmentData.RefStation = startStation;
-      m_AlignmentData.xRefPoint = sx;
-      m_AlignmentData.yRefPoint = sy;
-
-      CComPtr<IDirection> dirBkTangent;
-      hc->get_BkTangentBrg(&dirBkTangent);
-      dirBkTangent->get_Value(&m_AlignmentData.Direction);
+      m_AlignmentData.xRefPoint = curve.Start.X();
+      m_AlignmentData.yRefPoint = curve.Start.Y();
+      m_AlignmentData.Direction = hc->GetBackTangentBearing().GetValue();
 
       m_bAlignmentStarted = true;
    }
@@ -960,20 +878,10 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    hcData.ExitSpiral = exit_spiral_length;
    hcData.Radius = fabs(radius);
 
-   Float64 tangent;
-   hc->get_BkTangentLength(&tangent);
-   hcData.PIStation = startStation + tangent;
+   hcData.PIStation = startStation + hc->GetBackTangentLength();
 
-   CComPtr<IAngle> curve_angle;
-   hc->get_CurveAngle(&curve_angle);
-
-   Float64 delta;
-   curve_angle->get_Value(&delta);
-
-   CurveDirectionType dir;
-   hc->get_Direction(&dir);
-
-   if (dir == cdRight)
+   Float64 delta = hc->GetCurveAngle().GetValue();
+   if (hc->GetCurveDirection() == WBFL::COGO::CurveDirection::Right)
       delta *= -1;
 
    hcData.bFwdTangent = false;
@@ -986,7 +894,7 @@ Float64 CIfcAlignmentImporter::OnCurve(Float64 startStation, IfcSchema::IfcAlign
    return end_station;
 }
 
-void CIfcAlignmentImporter::GetCurvePoints(IfcSchema::IfcAlignmentHorizontalSegment pCurve, IPoint2d** ppStart, IPoint2d** ppPI, IPoint2d** ppEnd, IPoint2d** ppCenter)
+CIfcAlignmentImporter::CurvePoints CIfcAlignmentImporter::GetCurvePoints(IfcSchema::IfcAlignmentHorizontalSegment pCurve)
 {
    auto pStart = pCurve.StartPoint();
    auto bkTangentBrg = WBFL::Units::ConvertToSysUnits(pCurve.StartDirection(), m_Importer.GetAngleUnit());
@@ -999,25 +907,16 @@ void CIfcAlignmentImporter::GetCurvePoints(IfcSchema::IfcAlignmentHorizontalSegm
 
    Float64 sx, sy;
    GetPoint(pStart, &sx, &sy);
-   CComPtr<IPoint2d> pntStart;
-   pntStart.CoCreateInstance(CLSID_Point2d);
-   pntStart->Move(sx, sy);
-   pntStart.CopyTo(ppStart);
+   const WBFL::Geometry::Point2d start(sx, sy);
 
-   CComPtr<ILocate2> locate;
-   m_CogoEngine->get_Locate(&locate);
-
-   locate->ByDistDir(*ppStart, T, CComVariant(bkTangentBrg), 0.0, ppPI);
-
-   Float64 fwdTangentBrg = bkTangentBrg + (bIsCCW ? 1 : -1) * delta;
-
-   locate->ByDistDir(*ppPI, T, CComVariant(fwdTangentBrg), 0.0, ppEnd);
-
-   locate->ByDistDir(*ppStart, R, CComVariant(bkTangentBrg + (bIsCCW ? 1 : -1) * PI_OVER_2), 0.0, ppCenter);
+   const auto pi = WBFL::COGO::COGO::LocateByDistanceAndDirection(start, T, bkTangentBrg, 0.0);
+   const auto end = WBFL::COGO::COGO::LocateByDistanceAndDirection(pi, T, bkTangentBrg + (bIsCCW ? 1 : -1) * delta, 0.0);
+   const auto center = WBFL::COGO::COGO::LocateByDistanceAndDirection(start, R, bkTangentBrg + (bIsCCW ? 1 : -1) * PI_OVER_2, 0.0);
+   return { start, pi, end, center };
 }
 
 
-void CIfcAlignmentImporter::GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSegment pSpiral, IPoint2d** ppStart, IPoint2d** ppPI, IPoint2d** ppEnd)
+CIfcAlignmentImporter::SpiralPoints CIfcAlignmentImporter::GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSegment pSpiral)
 {
    auto pStart = pSpiral.StartPoint();
    auto bkTangentBrg = WBFL::Units::ConvertToSysUnits(pSpiral.StartDirection(), m_Importer.GetAngleUnit());
@@ -1029,10 +928,7 @@ void CIfcAlignmentImporter::GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSeg
 
    Float64 sx, sy;
    GetPoint(pStart, &sx, &sy);
-   CComPtr<IPoint2d> pntStart;
-   pntStart.CoCreateInstance(CLSID_Point2d);
-   pntStart->Move(sx, sy);
-   pntStart.CopyTo(ppStart);
+   const WBFL::Geometry::Point2d start(sx, sy);
 
    Float64 DE = L / (2 * R); // deflection angle
    Float64 X = SpiralX(L, DE);
@@ -1040,19 +936,11 @@ void CIfcAlignmentImporter::GetSpiralPoints(IfcSchema::IfcAlignmentHorizontalSeg
    Float64 v = Y / sin(DE); // short tangent
    Float64 u = X - Y / tan(DE); // long tangent
 
-   CComPtr<ILocate2> locate;
-   m_CogoEngine->get_Locate(&locate);
-
-   if (IsZero(Rend)) // zero means infinite radius at end so working from start of spiral
-   {
-      locate->ByDistDir(*ppStart, v, CComVariant(bkTangentBrg), 0.0, ppPI);
-      locate->ByDistDir(*ppPI, u, CComVariant(bkTangentBrg + (bIsCCW ? 1 : -1) * DE), 0.0, ppEnd);
-   }
-   else
-   {
-      locate->ByDistDir(*ppStart, u, CComVariant(bkTangentBrg), 0.0, ppPI);
-      locate->ByDistDir(*ppPI, v, CComVariant(bkTangentBrg + (bIsCCW ? 1 : -1) * DE), 0.0, ppEnd);
-   }
+   // zero means infinite radius at the end, so the short tangent is at the start of the spiral
+   const auto [t1, t2] = IsZero(Rend) ? std::pair(v, u) : std::pair(u, v);
+   const auto pi = WBFL::COGO::COGO::LocateByDistanceAndDirection(start, t1, bkTangentBrg, 0.0);
+   const auto end = WBFL::COGO::COGO::LocateByDistanceAndDirection(pi, t2, bkTangentBrg + (bIsCCW ? 1 : -1) * DE, 0.0);
+   return { start, pi, end };
 }
 
 void CIfcAlignmentImporter::OnLinearSegment(Float64 startStation, IfcSchema::IfcAlignmentVerticalSegment pLinearSegment)

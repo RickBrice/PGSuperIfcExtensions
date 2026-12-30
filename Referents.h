@@ -26,7 +26,6 @@
 #include <IFace\Alignment.h>
 #include <PsgLib\GirderLabel.h>
 
-#include <WBFLCogo\CogoHelpers.h>
 #include <Units\StationFormat.h>
 #include <GeomModel/GeomModel.h>
 
@@ -37,19 +36,13 @@ template <typename Schema>
 typename Schema::IfcAxis2Placement3D GetStationCartesianPosition(hierarchy_helper<Schema>& file, std::shared_ptr<WBFL::EAF::Broker> pBroker, double station)
 {
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::pcGlobal, &point);
-   Float64 x, y;
-   point->Location(&x, &y);
+   const auto [x, y] = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::pcGlobal).GetLocation();
    Float64 z = pAlignment->GetElevation(station, 0.0);
 
    // RefDirection is the 3D tangent to the alignment at this station (horizontal bearing combined
    // with the profile grade), and Axis is the corresponding "up" direction, tilted to stay
    // perpendicular to that tangent rather than assumed to be global (0,0,1).
-   CComPtr<IDirection> bearing;
-   pAlignment->GetBearing(station, &bearing);
-   Float64 angle;
-   bearing->get_Value(&angle);
+   const Float64 angle = pAlignment->GetBearing(station).GetValue();
    Float64 grade = pAlignment->GetProfileGrade(station);
 
    WBFL::Geometry::Vector3d tangent(cos(angle), sin(angle), grade);

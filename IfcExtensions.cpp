@@ -32,8 +32,6 @@
 #include "IfcExtensions.h"
 #include "PGSuperCatCom.h"
 #include "PGSpliceCatCom.h"
-#include <WBFLCogo_i.c>
-#include <WBFLGeometry_i.c>
 
 // IID_IEAFStatusCenter (used by EAF_AGENT_INIT in IfcExtensionAgent.cpp, the first agent
 // this project has ever had) is declared via DEFINE_GUID in EAF\EAFStatusCenter.h, which

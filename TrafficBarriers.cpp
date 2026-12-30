@@ -130,17 +130,13 @@ namespace
    Loop entry_points(const TrafficBarrierEntry* pEntry)
    {
       Loop loop;
-      CComPtr<IPoint2dCollection> points;
-      pEntry->GetBarrierPoints(&points);
+      const auto points = pEntry->GetBarrierPoints();
       IndexType n = 0;
-      if (points)
-         points->get_Count(&n);
+      n = points.size();
       for (IndexType i = 0; i < n; i++)
       {
-         CComPtr<IPoint2d> point;
-         points->get_Item(i, &point);
-         Float64 x, y;
-         point->Location(&x, &y);
+         auto point = points[i];
+         auto [x,y] = point.GetLocation();
          if (loop.empty() || 1e-9 < (loop.back() - Eigen::Vector2d(x, y)).norm())
             loop.emplace_back(x, y);
       }
@@ -225,14 +221,10 @@ std::vector<ElementMesh> get_barrier_meshes(std::shared_ptr<WBFL::EAF::Broker> p
 AlignmentCut get_alignment_cut(std::shared_ptr<WBFL::EAF::Broker> pBroker, Float64 station)
 {
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> alignment_point;
-   pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::PlanCoordinateType::pcGlobal, &alignment_point);
-   Float64 x, y;
-   alignment_point->Location(&x, &y);
-   CComPtr<IDirection> bearing;
-   pAlignment->GetBearing(station, &bearing);
-   Float64 angle;
-   bearing->get_Value(&angle);
+   auto alignment_point = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::PlanCoordinateType::pcGlobal);
+   auto [x,y] = alignment_point.GetLocation();
+   auto bearing = pAlignment->GetBearing(station);
+   Float64 angle = bearing.GetValue();
    return { station, Eigen::Vector2d(x, y), Eigen::Vector2d(cos(angle), sin(angle)) };
 }
 
@@ -398,14 +390,11 @@ void import_traffic_barriers(std::shared_ptr<WBFL::EAF::Broker> pBroker, const M
             name = os_name.str();
          }
 
-         CComPtr<IPoint2dCollection> points;
-         points.CoCreateInstance(CLSID_Point2dCollection);
+         std::vector<WBFL::Geometry::Point2d> points;
          for (const auto& p : model)
          {
-            CComPtr<IPoint2d> pt;
-            pt.CoCreateInstance(CLSID_Point2d);
-            pt->Move(p.x(), p.y());
-            points->Add(pt);
+            const WBFL::Geometry::Point2d pt(p.x(), p.y());
+            points.push_back(pt);
          }
          TrafficBarrierEntry entry;
          entry.SetBarrierPoints(points);

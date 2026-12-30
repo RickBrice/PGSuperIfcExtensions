@@ -35,7 +35,6 @@ namespace WBFL { namespace Geometry { class Shape; } }
 
 struct Mesh;
 class GirderLibraryEntry;
-interface IShape;
 namespace PGS { namespace Beams { class BeamFactory; } }
 
 // The outline of a section: its solid parts and their voids (e.g. the pieces of a composite library section). Solid

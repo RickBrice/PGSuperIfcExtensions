@@ -120,11 +120,10 @@ std::vector<GirderCenterline> get_beam_centerlines(std::shared_ptr<WBFL::EAF::Br
    pProgress->UpdateMessage(_T("Locating girders"));
 
    GET_IFACE2(pBroker, IRoadway, pAlignment);
-   CComPtr<IPoint2d> point;
-   point.CoCreateInstance(CLSID_Point2d);
+   WBFL::Geometry::Point2d point;
    auto station_and_offset = [&](const Eigen::Vector2d& p)
       {
-         point->Move(p.x(), p.y());
+         point.Move(p.x(), p.y());
          Float64 station, offset;
          pAlignment->GetStationAndOffset(pgsTypes::PlanCoordinateType::pcGlobal, point, &station, &offset);
          return std::make_pair(station, offset);
@@ -287,16 +286,12 @@ std::pair<Spacing, Spacing> get_beam_spacing(std::shared_ptr<WBFL::EAF::Broker> 
    auto offsets_at = [&](const std::vector<GirderCenterline>& girders, PierIndexType pierIdx)
       {
          Float64 station = pier_stations[pierIdx];
-         CComPtr<IPoint2d> alignment_point;
-         pAlignment->GetPoint(station, 0.0, nullptr, pgsTypes::PlanCoordinateType::pcGlobal, &alignment_point);
-         Float64 x, y;
-         alignment_point->Location(&x, &y);
+         auto alignment_point = pAlignment->GetPoint(station, 0.0, std::nullopt, pgsTypes::PlanCoordinateType::pcGlobal);
+         auto [x,y] = alignment_point.GetLocation();
          Eigen::Vector2d a(x, y);
 
-         CComPtr<IDirection> normal;
-         pAlignment->GetBearingNormal(station, &normal); // normal to the right
-         Float64 angle;
-         normal->get_Value(&angle);
+         auto normal = pAlignment->GetBearingNormal(station); // normal to the right
+         Float64 angle = normal.GetValue();
          Eigen::Vector2d right(cos(angle), sin(angle));
 
          Eigen::Vector2d n = (pLineDirections ? (*pLineDirections)[pierIdx].normalized() : right);
