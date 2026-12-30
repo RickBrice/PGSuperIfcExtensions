@@ -331,8 +331,7 @@ namespace
          }
          for (StrandIndexType strandIdx = 0; strandIdx < n && !s.any_debonded; strandIdx++)
          {
-            Float64 dbStart, dbEnd;
-            if (pStrandGeom->IsStrandDebonded(segmentKey, strandIdx, strandType, nullptr, &dbStart, &dbEnd))
+            if (pStrandGeom->GetBondedRegion(segmentKey, strandIdx, strandType, nullptr))
                s.any_debonded = true;
          }
       }

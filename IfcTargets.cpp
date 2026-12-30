@@ -443,8 +443,8 @@ const std::vector<TargetDef>& GetTargetDefs()
             if (!c.options->classify)
                return ExportValue::Absent();
             GET_IFACE2(c.broker, IStrandGeometry, pStrandGeom);
-            Float64 start, end;
-            return pStrandGeom->IsStrandDebonded(c.segment, c.strand_index, c.strand_type, nullptr, &start, &end) ? ExportValue(start) : ExportValue::Absent();
+            const auto bond = pStrandGeom->GetBondedRegion(c.segment, c.strand_index, c.strand_type, nullptr);
+            return bond ? ExportValue(bond->Start) : ExportValue::Absent();
          } },
       { .name = "tendon.debond_end", .element = ElementKind::Tendon, .kind = ValueKind::Length, .description = "debond length at the end of a debonded strand", .display_unit = DU::SpanLength,
         .get = [](const ExportContext& c)
@@ -452,8 +452,12 @@ const std::vector<TargetDef>& GetTargetDefs()
             if (!c.options->classify)
                return ExportValue::Absent();
             GET_IFACE2(c.broker, IStrandGeometry, pStrandGeom);
-            Float64 start, end;
-            return pStrandGeom->IsStrandDebonded(c.segment, c.strand_index, c.strand_type, nullptr, &start, &end) ? ExportValue(end) : ExportValue::Absent();
+            const auto bond = pStrandGeom->GetBondedRegion(c.segment, c.strand_index, c.strand_type, nullptr);
+            if (!bond)
+               return ExportValue::Absent();
+            // the bonded region is measured from the start of the segment
+            GET_IFACE2(c.broker, IBridge, pBridge);
+            return ExportValue(pBridge->GetSegmentLength(c.segment) - bond->End);
          } },
       { .name = "tendon.debond_midspan_to_start", .element = ElementKind::Tendon, .kind = ValueKind::Length, .description = "debonded length from mid-span toward the start of a temporary strand", .display_unit = DU::SpanLength,
         .get = [](const ExportContext& c)

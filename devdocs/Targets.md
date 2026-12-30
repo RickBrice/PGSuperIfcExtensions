@@ -135,7 +135,7 @@ The context carries the `WBFL::Materials::PsStrand`, the strand type, and the st
 | `tendon.tension_force` | Force | the strand's jacking force, `IStrandGeometry::GetPjack` / strand count of its type (as `IfcTendon.TensionForce`); the import uses it when the model has neither `PreStress` nor `TensionForce` | `get_jacking_force` (`Strands.cpp`): a strand's jacking force when it has neither `PreStress` nor `TensionForce` |
 | `tendon.corrosion_treatment` | Text | "NONE" or "EPOXYCOATED" from `PsStrand::GetCoating` | `get_strand_material`: "EPOXYCOATED" picks a smooth epoxy coated strand (IFC doesn't say smooth or grit impregnated) |
 | `tendon.status` | Text | "TEMPORARY" for `pgsTypes::Temporary` strands, else "NEW" (`Pset_ElementComponentCommon.Status` on the strand and `usBrPset_Common.Status` on its type, so temporary strands get their own type) | `import_strands` (`Strands.cpp`): "TEMPORARY" makes a temporary strand |
-| `tendon.debond_start`, `tendon.debond_end` | Length | `IStrandGeometry::IsStrandDebonded` start and end lengths (with usBridge classification only) | `import_strands`: the debonded lengths at the start and end |
+| `tendon.debond_start`, `tendon.debond_end` | Length | the debonded lengths at the start and end, from `IStrandGeometry::GetBondedRegion` (with usBridge classification only) | `import_strands`: the debonded lengths at the start and end |
 | `tendon.debond_midspan_to_start`, `tendon.debond_midspan_to_end` | Length | temporary strands only: half the plan length less 10 ft (assumes the WSDOT detail, bonded for 10 ft at each end) | – |
 
 ### Reinforcing bars (`IfcReinforcingBar`) and their material

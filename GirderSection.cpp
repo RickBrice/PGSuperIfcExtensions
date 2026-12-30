@@ -717,8 +717,9 @@ namespace
             if (d[i].second < 0)
                return std::nullopt; // the factory may accept it, but a negative length isn't a girder
 
-         std::_tstring message;
-         if (!m_Factory->ValidateDimensions(d, true, &message))
+         WBFL::System::ValidationReport report;
+         m_Factory->ValidateDimensions(d, true, report);
+         if (report.HasErrors())
             return std::nullopt;
          QuietChecks quiet;
          try
@@ -1629,8 +1630,9 @@ std::optional<DimensionFit> MakeConstantDepth(std::shared_ptr<PGS::Beams::BeamFa
       if (!IsZero(f0, 1e-6) || d[i].second < 0)
          continue;
 
-      std::_tstring message;
-      if (!factory->ValidateDimensions(d, true, &message))
+      WBFL::System::ValidationReport report;
+      factory->ValidateDimensions(d, true, report);
+      if (report.HasErrors())
          continue;
 
       // the dimension must not change the fitted section
